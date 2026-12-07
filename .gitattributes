@@ -1,0 +1,7 @@
+# Saltos de línea uniformes entre Windows, Mac y Linux
+* text=auto
+*.bat text eol=crlf
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary

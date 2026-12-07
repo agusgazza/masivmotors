@@ -1,0 +1,12 @@
+# Publicaciones eliminadas desde el panel admin (copia de seguridad local, no se sube)
+data/papelera/
+*.tmp
+
+# Configuración local del editor y de Claude
+.claude/
+.vscode/
+
+# Archivos del sistema
+Thumbs.db
+desktop.ini
+.DS_Store
