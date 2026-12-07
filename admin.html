@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Masiv Motors</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400..700&display=swap">
+<style>
+:root{color-scheme:dark;--floor:#09090A;--panel:#131315;--panel-2:#1B1B1E;--line:#2A2A2F;--paper:#F4F3EF;--mute:#A3A3AB;--red:#E3231C;--blue:#1338FF;--amber:#FFA300;
+  --display:"Archivo","Arial Black",Arial,sans-serif;--body:"Instrument Sans","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--floor);color:var(--paper);font:16px/1.5 var(--body)}
+[hidden]{display:none!important}
+.wrap{max-width:1000px;margin:auto;padding:0 20px 80px}
+h1,h2,.btn,label b{font-family:var(--display);font-stretch:115%;text-transform:uppercase}
+h1{font-weight:900;font-size:clamp(1.5rem,4vw,2.2rem);margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:28px}
+.top img{height:30px;width:auto;display:block}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.74rem;letter-spacing:.08em;padding:.8em 1.2em;border-radius:2px;border:1px solid var(--paper);background:var(--paper);color:var(--floor);cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--paper);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--paper)}
+.btn.danger{background:transparent;color:#ff6b65;border-color:#5a2320}
+.btn.sm{padding:.55em .8em;font-size:.68rem}
+.btn:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+input,select,textarea{width:100%;font:inherit;color:var(--paper);background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:.7em .8em}
+textarea{min-height:150px;resize:vertical}
+label{display:block}
+label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute);margin-bottom:6px}
+.hint{color:var(--mute);font-size:.86rem;margin:6px 0 0}
+.err{color:#ff6b65;margin:12px 0 0;min-height:1.5em}
+.login{max-width:360px;margin:12vh auto 0;padding:0 20px;display:grid;gap:16px}
+.login img{height:44px;width:auto}
+.list{display:grid;gap:10px;margin-top:24px}
+.item{display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px}
+.item img{width:84px;height:63px;object-fit:cover;display:block;background:var(--panel-2)}
+.item h2{font-size:.95rem;font-weight:800;margin:0}
+.item p{margin:2px 0 0;color:var(--mute);font-size:.88rem}
+.tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);padding:.1em .5em;margin-left:6px;color:var(--amber);vertical-align:middle}
+@media (max-width:640px){.item{grid-template-columns:64px 1fr}.item img{width:64px;height:48px}.item .row{grid-column:1/-1}}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px}
+.form .full{grid-column:1/-1}
+@media (max-width:640px){.form{grid-template-columns:1fr}}
+.price{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.checks{display:flex;gap:24px;flex-wrap:wrap}
+.checks label{display:flex;gap:8px;align-items:center}
+.checks input{width:auto}
+.drop{border:2px dashed var(--line);padding:26px;text-align:center;color:var(--mute);cursor:pointer;background:var(--panel)}
+.drop.over{border-color:var(--amber);color:var(--paper)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.photo{position:relative;background:var(--panel);border:1px solid var(--line)}
+.photo.cover{border-color:var(--amber)}
+.photo img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.photo .acts{display:grid;grid-template-columns:repeat(4,1fr)}
+.photo button{background:transparent;border:0;border-top:1px solid var(--line);color:var(--paper);padding:.5em 0;cursor:pointer;font-size:.95rem}
+.photo button:hover{background:var(--panel-2)}
+.photo .flag{position:absolute;left:6px;top:6px;background:var(--amber);color:#000;font-size:.68rem;font-weight:700;padding:.1em .5em}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:grid;place-items:center;padding:20px;z-index:10}
+.modal>div{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:440px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);color:var(--floor);padding:.7em 1.2em;border-radius:2px;font-weight:600;z-index:20}
+</style>
+</head>
+<body>
+
+<div class="login" id="v-file" hidden>
+  <img src="img/logo.png" alt="Masiv Motors">
+  <h1>Panel admin</h1>
+  <p>El panel necesita el servidor para poder guardar. Cerrá esta pestaña y abrí el archivo <b>Abrir panel admin.bat</b> que está en la carpeta del proyecto.</p>
+</div>
+
+<form class="login" id="v-login" hidden>
+  <img src="img/logo.png" alt="Masiv Motors">
+  <h1>Panel admin</h1>
+  <label><b>Usuario</b><input id="l-user" autocomplete="username" required></label>
+  <label><b>Contraseña</b><input id="l-pass" type="password" autocomplete="current-password" required></label>
+  <button class="btn">Entrar</button>
+  <p class="err" id="l-err"></p>
+</form>
+
+<div class="wrap" id="v-app" hidden>
+  <div class="top">
+    <img src="img/logo.png" alt="Masiv Motors">
+    <div class="row"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
+  </div>
+
+  <section id="v-list">
+    <div class="row" style="justify-content:space-between"><div><h1>Publicaciones</h1><p class="hint" id="count"></p></div><button class="btn" id="new" type="button">Nueva publicación</button></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <form id="v-edit" hidden>
+    <div class="row" style="justify-content:space-between"><h1 id="e-title"></h1><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+    <div class="form">
+      <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
+      <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
+      <label class="full"><b>Versión</b><input id="f-ver" maxlength="80" placeholder="Ej. 1.6 Titanium 4x2"></label>
+      <label><b>Año</b><input id="f-year" type="number" min="1950" max="2100" required></label>
+      <label><b>Kilometraje</b><input id="f-km" type="number" min="0" required></label>
+      <label><b>Precio</b><span class="price"><select id="f-cur" aria-label="Moneda"><option>$</option><option>US$</option></select><input id="f-amount" type="number" min="0" required aria-label="Monto"></span></label>
+      <label><b>Combustible</b><input id="f-fuel" list="fuels"></label>
+      <label><b>Caja</b><input id="f-box" list="boxes"></label>
+      <label><b>Color</b><input id="f-color" maxlength="30"></label>
+      <label class="full"><b>Carrocería</b><input id="f-body" list="bodies" placeholder="Ej. SUV · 7 asientos"></label>
+      <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
+      <div class="full checks">
+        <label><input type="checkbox" id="f-visible"> Visible en la página</label>
+        <label><input type="checkbox" id="f-hero"> Mostrar en la portada</label>
+      </div>
+      <div class="full">
+        <label><b>Fotos</b></label>
+        <div class="drop" id="drop" tabindex="0" role="button">Arrastrá las fotos acá o hacé clic para elegirlas</div>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+        <p class="hint">★ elige la foto de portada (la que se ve en el listado). ← → cambian el orden. ✕ la quita.</p>
+        <div class="photos" id="photos"></div>
+      </div>
+    </div>
+    <p class="err" id="e-err"></p>
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button class="btn" id="e-save">Guardar</button><button class="btn ghost" type="button" id="e-cancel">Cancelar</button></div>
+      <button class="btn danger" type="button" id="e-del">Eliminar publicación</button>
+    </div>
+  </form>
+</div>
+
+<datalist id="brands"></datalist>
+<datalist id="fuels"><option>Nafta<option>Diésel<option>Nafta / GNC<option>Híbrido<option>Eléctrico</datalist>
+<datalist id="boxes"><option>Manual<option>Automática<option>Automática CVT</datalist>
+<datalist id="bodies"><option>Hatchback<option>Sedán<option>SUV<option>Familiar<option>Pick-up<option>Utilitario<option>Monovolumen<option>Coupé</datalist>
+
+<div class="modal" id="modal" hidden><div>
+  <p id="m-text" style="margin-top:0"></p>
+  <div class="row"><button class="btn danger" id="m-ok" type="button">Eliminar</button><button class="btn ghost" id="m-no" type="button">Cancelar</button></div>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let cars = [];
+// ed.photos: {name} for files already saved, {data} for new ones. ed.cover: one of those objects, or a file name.
+let ed = null;
+
+async function call(method, url, body){
+  const r = await fetch(url, {method, headers: body ? {"Content-Type":"application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== "/api/login") { show("login"); throw new Error("Se cerró la sesión. Volvé a entrar."); }
+  if (!r.ok) throw new Error(data.error || "No se pudo completar la operación.");
+  return data;
+}
+function show(v){ $("#v-file").hidden = v !== "file"; $("#v-login").hidden = v !== "login"; $("#v-app").hidden = v !== "app"; }
+function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2500); }
+const srcOf = (slug, f) => f ? `img/${slug}/${f}` : "img/logo.png";
+
+// ── lista ──
+async function loadList(){
+  cars = await call("GET", "/api/cars");
+  $("#brands").innerHTML = [...new Set(cars.map(c => c.brand))].map(b => `<option>${esc(b)}`).join("");
+  $("#count").textContent = cars.length + " publicaciones. El orden de esta lista es el orden en la página.";
+  $("#list").innerHTML = cars.map((c, i) => `
+    <div class="item">
+      <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
+      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.hidden ? '<span class="tag">Oculta</span>' : ""}${c.hero ? '<span class="tag">En portada</span>' : ""}</h2>
+        <p>${c.year} · ${c.km.toLocaleString("es-AR")} km · ${esc(c.price)} · ${c.photos.length} fotos</p></div>
+      <div class="row">
+        <button class="btn ghost sm" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
+        <button class="btn ghost sm" data-act="down" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
+        <button class="btn sm" data-act="edit" data-i="${i}">Editar</button>
+        <button class="btn danger sm" data-act="del" data-i="${i}">Eliminar</button>
+      </div>
+    </div>`).join("");
+  $("#v-edit").hidden = true; $("#v-list").hidden = false;
+}
+$("#list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const i = +b.dataset.i, c = cars[i], act = b.dataset.act;
+  try {
+    if (act === "edit") openEditor(c);
+    if (act === "del") askDelete(c);
+    if (act === "up" || act === "down") {
+      const j = act === "up" ? i - 1 : i + 1, slugs = cars.map(x => x.slug);
+      [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
+      await call("POST", "/api/order", {slugs}); await loadList();
+    }
+  } catch (err) { toast(err.message); }
+});
+function askDelete(c){
+  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos.`;
+  $("#modal").hidden = false;
+  $("#m-ok").onclick = async () => {
+    $("#modal").hidden = true;
+    try { await call("DELETE", "/api/cars/" + c.slug); toast("Publicación eliminada"); await loadList(); } catch (err) { toast(err.message); }
+  };
+}
+$("#m-no").onclick = () => $("#modal").hidden = true;
+
+// ── editor ──
+function openEditor(c){
+  const m = c && /^(US\$|\$)\s*([\d.]+)/.exec(c.price);
+  ed = {slug: c ? c.slug : null, photos: c ? c.photos.map(name => ({name})) : [], cover: null};
+  if (c) ed.cover = ed.photos.find(p => p.name === c.cover) || c.cover || null;
+  $("#e-title").textContent = c ? "Editar publicación" : "Nueva publicación";
+  $("#f-brand").value = c ? c.brand : ""; $("#f-model").value = c ? c.model : ""; $("#f-ver").value = c ? c.ver : "";
+  $("#f-year").value = c ? c.year : ""; $("#f-km").value = c ? c.km : "";
+  $("#f-cur").value = m ? m[1] : "$"; $("#f-amount").value = m ? m[2].replace(/\./g, "") : "";
+  $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
+  $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
+  $("#f-hl").value = c ? c.hl.join("\n") : "";
+  $("#f-visible").checked = c ? !c.hidden : true; $("#f-hero").checked = c ? !!c.hero : false;
+  $("#e-del").hidden = !c; $("#e-err").textContent = "";
+  drawPhotos();
+  $("#v-list").hidden = true; $("#v-edit").hidden = false; window.scrollTo(0, 0);
+}
+function drawPhotos(){
+  const coverIsExtra = typeof ed.cover === "string";
+  const extra = coverIsExtra ? `<div class="photo cover"><img src="${srcOf(ed.slug, ed.cover)}" alt=""><span class="flag">Portada actual</span></div>` : "";
+  $("#photos").innerHTML = extra + ed.photos.map((p, i) => `
+    <div class="photo ${ed.cover === p ? "cover" : ""}">
+      <img src="${p.data || srcOf(ed.slug, p.name)}" alt="Foto ${i + 1}">
+      ${ed.cover === p ? '<span class="flag">Portada</span>' : ""}
+      <div class="acts">
+        <button type="button" data-p="cover" data-i="${i}" title="Usar de portada" aria-label="Usar de portada">★</button>
+        <button type="button" data-p="left" data-i="${i}" title="Mover antes" aria-label="Mover antes">←</button>
+        <button type="button" data-p="right" data-i="${i}" title="Mover después" aria-label="Mover después">→</button>
+        <button type="button" data-p="del" data-i="${i}" title="Quitar" aria-label="Quitar foto">✕</button>
+      </div>
+    </div>`).join("");
+}
+$("#photos").addEventListener("click", e => {
+  const b = e.target.closest("[data-p]"); if (!b) return;
+  const i = +b.dataset.i, p = ed.photos[i], a = b.dataset.p;
+  if (a === "cover") ed.cover = p;
+  if (a === "del") { ed.photos.splice(i, 1); if (ed.cover === p) ed.cover = ed.photos[0] || null; }
+  const j = a === "left" ? i - 1 : a === "right" ? i + 1 : -1;
+  if (j >= 0 && j < ed.photos.length) [ed.photos[i], ed.photos[j]] = [ed.photos[j], ed.photos[i]];
+  drawPhotos();
+});
+
+// Las fotos se achican en el navegador antes de subirlas (máx. 1600 px, JPG).
+async function shrink(file){
+  const bmp = await createImageBitmap(file, {imageOrientation: "from-image"});
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+  return cv.toDataURL("image/jpeg", 0.82);
+}
+async function addFiles(files){
+  const bad = [];
+  for (const f of files) {
+    try { ed.photos.push({data: await shrink(f)}); } catch { bad.push(f.name); }
+    if (!ed.cover && ed.photos.length) ed.cover = ed.photos[0];
+    drawPhotos();
+  }
+  $("#e-err").textContent = bad.length ? "No se pudieron leer: " + bad.join(", ") + ". Usá fotos JPG o PNG." : "";
+}
+const drop = $("#drop");
+drop.onclick = () => $("#file").click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } };
+$("#file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith("image/"))); };
+
+$("#v-edit").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#e-save");
+  const body = {
+    brand: $("#f-brand").value, model: $("#f-model").value, ver: $("#f-ver").value,
+    year: +$("#f-year").value, km: +$("#f-km").value,
+    price: $("#f-cur").value + " " + Number($("#f-amount").value).toLocaleString("es-AR"),
+    fuel: $("#f-fuel").value, box: $("#f-box").value, color: $("#f-color").value, body: $("#f-body").value,
+    hl: $("#f-hl").value.split("\n"), hidden: !$("#f-visible").checked, hero: $("#f-hero").checked,
+    photos: ed.photos.map(p => p.name || {data: p.data}),
+    cover: typeof ed.cover === "string" ? ed.cover : ed.cover ? {index: ed.photos.indexOf(ed.cover)} : null,
+  };
+  btn.disabled = true; btn.textContent = "Guardando…"; $("#e-err").textContent = "";
+  try {
+    if (ed.slug) await call("PUT", "/api/cars/" + ed.slug, body); else await call("POST", "/api/cars", body);
+    toast("Guardado"); await loadList(); window.scrollTo(0, 0);
+  } catch (err) { $("#e-err").textContent = err.message; }
+  btn.disabled = false; btn.textContent = "Guardar";
+});
+$("#e-back").onclick = $("#e-cancel").onclick = () => loadList().catch(err => toast(err.message));
+$("#e-del").onclick = () => askDelete(cars.find(c => c.slug === ed.slug));
+$("#new").onclick = () => openEditor(null);
+
+// ── sesión ──
+$("#v-login").addEventListener("submit", async e => {
+  e.preventDefault(); $("#l-err").textContent = "";
+  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(); }
+  catch (err) { $("#l-err").textContent = err.message; }
+});
+$("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); show("login"); };
+
+(async () => {
+  if (location.protocol === "file:") return show("file");
+  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(); } else show("login"); }
+  catch { show("login"); }
+})();
+</script>
+</body>
+</html>
