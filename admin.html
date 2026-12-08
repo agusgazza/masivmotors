@@ -106,7 +106,6 @@ label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;colo
       <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
       <div class="full checks">
         <label><input type="checkbox" id="f-visible"> Visible en la página</label>
-        <label><input type="checkbox" id="f-hero"> Mostrar en la portada</label>
       </div>
       <div class="full">
         <label><b>Fotos</b></label>
@@ -161,7 +160,7 @@ async function loadList(){
   $("#list").innerHTML = cars.map((c, i) => `
     <div class="item">
       <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
-      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.hidden ? '<span class="tag">Oculta</span>' : ""}${c.hero ? '<span class="tag">En portada</span>' : ""}</h2>
+      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.hidden ? '<span class="tag">Oculta</span>' : ""}</h2>
         <p>${c.year} · ${c.km.toLocaleString("es-AR")} km · ${esc(c.price)} · ${c.photos.length} fotos</p></div>
       <div class="row">
         <button class="btn ghost sm" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
@@ -207,7 +206,7 @@ function openEditor(c){
   $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
   $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
   $("#f-hl").value = c ? c.hl.join("\n") : "";
-  $("#f-visible").checked = c ? !c.hidden : true; $("#f-hero").checked = c ? !!c.hero : false;
+  $("#f-visible").checked = c ? !c.hidden : true;
   $("#e-del").hidden = !c; $("#e-err").textContent = "";
   drawPhotos();
   $("#v-list").hidden = true; $("#v-edit").hidden = false; window.scrollTo(0, 0);
@@ -271,7 +270,7 @@ $("#v-edit").addEventListener("submit", async e => {
     year: +$("#f-year").value, km: +$("#f-km").value,
     price: $("#f-cur").value + " " + Number($("#f-amount").value).toLocaleString("es-AR"),
     fuel: $("#f-fuel").value, box: $("#f-box").value, color: $("#f-color").value, body: $("#f-body").value,
-    hl: $("#f-hl").value.split("\n"), hidden: !$("#f-visible").checked, hero: $("#f-hero").checked,
+    hl: $("#f-hl").value.split("\n"), hidden: !$("#f-visible").checked,
     photos: ed.photos.map(p => p.name || {data: p.data}),
     cover: typeof ed.cover === "string" ? ed.cover : ed.cover ? {index: ed.photos.indexOf(ed.cover)} : null,
   };

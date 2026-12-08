@@ -52,7 +52,7 @@ function cleanFields(d) {
     year: int(d.year, 1900, 2100), km: int(d.km, 0, 9999999), price: text(d.price, 30),
     fuel: text(d.fuel, 30), box: text(d.box, 40), color: text(d.color, 30), body: text(d.body, 50),
     hl: (Array.isArray(d.hl) ? d.hl : []).map(h => text(h, 140)).filter(Boolean).slice(0, 20),
-    hero: !!d.hero, hidden: !!d.hidden,
+    hidden: !!d.hidden,
   };
 }
 
