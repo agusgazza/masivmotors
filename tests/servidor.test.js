@@ -174,6 +174,13 @@ test("señas: lista de señas vigentes con comprador, montos y saldo, y la seña
   assert.equal(cars.find(c => c.slug === JOURNEY).sena, null);
 });
 
+test("localidades: el panel las busca en el servidor", async () => {
+  const r = await api("GET", "/api/localidades?q=" + encodeURIComponent("parque chaca"));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json[0], { nombre: "Parque Chacabuco", provincia: "Ciudad Autónoma de Buenos Aires", departamento: "Comuna 7" });
+  assert.deepEqual((await api("GET", "/api/localidades?q=")).json, []);
+});
+
 test("estado: con seña vigente no vuelve a disponible a mano; pausar y volver a publicar", async () => {
   const gol = (await api("GET", "/api/cars")).json.find(c => c.slug === GOL);
   let r = await api("PUT", "/api/cars/" + GOL, { ...gol, estado: "disponible", precio_moneda: "$", precio_monto: "5000000", photos: [], cover: "" });
@@ -421,7 +428,7 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);
   }
   const anon = cliente(srv.base);
-  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
+  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["GET", "/api/localidades?q=tigre"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
     ["GET", "/api/compradores/30123456"], ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL],
     ["POST", "/api/documentos/recibo-venta"], ["POST", "/api/documentos/entrega/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
     const r = await anon(m, ruta, m === "POST" ? sena(GOL) : undefined);

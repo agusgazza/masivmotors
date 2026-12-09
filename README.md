@@ -74,6 +74,12 @@ La pestaña **Señas** muestra los autos señados con el comprador, la seña, el
 
 La pestaña **Garantías vigentes** muestra las garantías que todavía valen, primero la que vence antes. En la ficha de cada auto vendido se ve si la garantía está vigente o vencida.
 
+**Localidad del comprador.** Al escribirla, el panel sugiere las localidades oficiales de Argentina (Georef: INDEC / IGN), con su partido y provincia; al elegir una se completa la provincia sola. Se puede escribir cualquier otra cosa igual. Los datos están guardados en `lib/localidades.json`, así que funciona sin internet. Para actualizarlos (una vez por año alcanza):
+
+```
+node herramientas/actualizar-localidades.js
+```
+
 **Anular** no borra nada: el documento conserva su número y sale con la marca "ANULADO". Se anula en orden inverso:
 - la entrega: se borra la garantía del auto;
 - la venta (si no tiene entrega vigente): la seña vuelve a vigente y el auto vuelve a la web, señado o disponible, con su mismo código;

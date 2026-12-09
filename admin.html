@@ -33,6 +33,8 @@ textarea{min-height:150px;resize:vertical}
 label{display:block}
 label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute);margin-bottom:6px}
 .hint{color:var(--mute);font-size:.86rem;margin:6px 0 0}
+label>.hint{display:block;margin-top:4px}
+label>.hint:empty{display:none}
 .err{color:#ff6b65;margin:12px 0 0;min-height:1.5em}
 ul.err{padding-left:1.2em}
 .ok{color:var(--ok)}
@@ -115,6 +117,14 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .garantia{display:inline-block;margin-top:6px;font-size:.85rem;padding:.2em .6em;border:1px solid var(--line)}
 .garantia.vigente{color:var(--ok);border-color:#1f4d38}
 .garantia.vencida{color:#ff6b65;border-color:#5a2320}
+
+/* sugerencias de localidades */
+.sug{position:relative;display:block}
+.sug-lista{position:absolute;left:0;right:0;top:100%;z-index:5;margin:2px 0 0;padding:4px 0;list-style:none;background:var(--panel-2);border:1px solid var(--line);max-height:270px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.sug-lista li{padding:.5em .8em;cursor:pointer;font-size:.92rem;line-height:1.35}
+.sug-lista li b{font-weight:600;font-family:var(--body);text-transform:none;letter-spacing:0;font-size:.92rem;color:var(--paper);display:inline}
+.sug-lista li span{color:var(--mute);font-size:.82rem}
+.sug-lista li:hover,.sug-lista li[aria-selected="true"]{background:#2a2412}
 
 /* empresa */
 .logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
@@ -641,7 +651,9 @@ function campoHtml(c, grupo){
     case "provincia": input = `<select id="${id}"><option value="">Elegí la provincia</option>${tiposDoc.provincias.map(p => `<option>${esc(p)}</option>`).join("")}</select>`; break;
     case "telefono": input = `<input id="${id}" inputmode="tel" maxlength="${c.max}">`; break;
     case "texto-largo": input = `<textarea id="${id}" maxlength="${c.max}" rows="${c.lineas || 4}" style="min-height:0"></textarea>`; break;
-    default: input = `<input id="${id}" maxlength="${c.max || 200}">`;
+    default: input = c.sugerencias
+      ? `<span class="sug"><input id="${id}" maxlength="${c.max || 200}" data-sug="${esc(c.sugerencias)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-lista" autocomplete="off"><ul class="sug-lista" id="${id}-lista" role="listbox" hidden></ul></span>`
+      : `<input id="${id}" maxlength="${c.max || 200}">`;
   }
   return `<label><b>${esc(c.etiqueta)}${req}</b>${input}${cnt}${ayuda}${extra}</label>`;
 }
@@ -776,8 +788,65 @@ $("#d-form").addEventListener("input", e => {
   if (el.id === "d-dominio") el.value = normalizarDominio(el.value);
   actualizarContador(el); mostrarSaldo();
   if (el.id === "d-c-dni") buscarComprador(el.value);
+  if (el.matches("[data-sug]")) pedirSugerencias(el);
   pedirPrevia();
 });
+
+// ── Sugerencias de localidades (datos oficiales de Georef guardados en el proyecto) ──
+// Al elegir una, se completa también la provincia. Se puede escribir cualquier otra cosa igual.
+let sugTimer = null, sugSeq = 0;
+const listaDe = input => document.getElementById(input.getAttribute("aria-controls"));
+function cerrarSugerencias(input){
+  const ul = listaDe(input); if (!ul) return;
+  ul.hidden = true; ul.innerHTML = "";
+  input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant");
+}
+function pedirSugerencias(input){
+  clearTimeout(sugTimer);
+  // La lista anterior se cierra apenas cambia el texto: así un Enter rápido no elige una sugerencia vieja.
+  cerrarSugerencias(input);
+  const q = input.value.trim();
+  if (q.length < 2) return;
+  const seq = ++sugSeq;
+  sugTimer = setTimeout(async () => {
+    let lista;
+    try { lista = await call("GET", "/api/localidades?q=" + encodeURIComponent(q)); } catch { return; }
+    if (seq !== sugSeq || document.activeElement !== input) return;
+    if (!lista.length || (lista.length === 1 && lista[0].nombre === input.value)) return cerrarSugerencias(input);
+    const ul = listaDe(input);
+    ul._datos = lista;
+    ul.innerHTML = lista.map((l, i) => `<li role="option" id="${ul.id}-${i}" data-sug-i="${i}" aria-selected="false"><b>${esc(l.nombre)}</b> <span>${esc([l.departamento && l.departamento !== l.nombre ? l.departamento : "", l.provincia].filter(Boolean).join(", "))}</span></li>`).join("");
+    ul.hidden = false; input.setAttribute("aria-expanded", "true");
+  }, 180);
+}
+function elegirSugerencia(input, i){
+  const l = (listaDe(input)._datos || [])[i]; if (!l) return;
+  input.value = l.nombre;
+  const prov = $("#d-c-provincia"); if (prov) prov.value = l.provincia;
+  cerrarSugerencias(input);
+  actualizarContador(input); pedirPrevia();
+}
+$("#d-form").addEventListener("keydown", e => {
+  const input = e.target;
+  if (!input.matches || !input.matches("[data-sug]")) return;
+  const ul = listaDe(input);
+  if (!ul || ul.hidden) return;
+  const items = [...ul.children];
+  let i = items.findIndex(li => li.getAttribute("aria-selected") === "true");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    i = e.key === "ArrowDown" ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+    items.forEach((li, j) => li.setAttribute("aria-selected", j === i));
+    input.setAttribute("aria-activedescendant", items[i].id); items[i].scrollIntoView({block: "nearest"});
+  } else if (e.key === "Enter") { e.preventDefault(); if (i >= 0) elegirSugerencia(input, i); else cerrarSugerencias(input); }
+  else if (e.key === "Escape") { e.preventDefault(); cerrarSugerencias(input); }
+});
+$("#d-form").addEventListener("mousedown", e => {
+  const li = e.target.closest("[data-sug-i]"); if (!li) return;
+  e.preventDefault(); // que el campo no pierda el foco antes de elegir
+  elegirSugerencia(document.querySelector(`[aria-controls="${li.parentElement.id}"]`), +li.dataset.sugI);
+});
+$("#d-form").addEventListener("focusout", e => { if (e.target.matches && e.target.matches("[data-sug]")) setTimeout(() => cerrarSugerencias(e.target), 150); });
 $("#d-form").addEventListener("change", e => { mostrarSaldo(); if (e.target.type === "checkbox" || e.target.tagName === "SELECT" || e.target.type === "date" || e.target.type === "time") pedirPrevia(); });
 
 // Si el DNI ya está guardado, se completan los demás datos del comprador.

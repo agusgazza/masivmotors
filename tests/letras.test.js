@@ -109,3 +109,33 @@ test("varias hojas en un documento: cada una en su página, sin saltos de más",
   assert.equal(docs.match(/<main class="hoja">/g).length, 3);
   assert.match(docs, /\.hoja\+\.hoja\{break-before:page\}/);
 });
+
+// ── Localidades (datos oficiales de Georef guardados en lib/localidades.json) ──
+const { buscar: buscarLocalidades } = require("../lib/localidades");
+const { PROVINCIAS } = require("../lib/documentos");
+
+test("localidades: encuentra sin acentos, por partes y con la provincia del panel", () => {
+  const primera = q => buscarLocalidades(q)[0];
+  assert.deepEqual(primera("tigre"), { nombre: "Tigre", provincia: "Buenos Aires", departamento: "Tigre" });
+  assert.equal(primera("cordoba").nombre, "Córdoba");
+  assert.equal(primera("cordoba").provincia, "Córdoba");
+  assert.deepEqual(primera("parque chaca"), { nombre: "Parque Chacabuco", provincia: "Ciudad Autónoma de Buenos Aires", departamento: "Comuna 7" });
+  assert.equal(primera("caba").nombre, "CABA");
+  assert.equal(primera("lomas de zam").nombre, "Lomas de Zamora");
+  assert.equal(primera("s fernando").nombre, "San Fernando", "cada palabra puede ir incompleta");
+  assert.deepEqual(buscarLocalidades("x"), [], "con una sola letra no busca");
+  assert.ok(buscarLocalidades("san").length <= 8);
+  const sanMartin = buscarLocalidades("san martin");
+  assert.ok(new Set(sanMartin.map(l => l.provincia)).size > 1, "nombres repetidos en varias provincias, con su provincia");
+});
+
+test("localidades: todas las provincias del archivo son las del panel y los nombres entran en el campo", () => {
+  const datos = require("../lib/localidades.json");
+  assert.deepEqual(datos.provincias, PROVINCIAS);
+  assert.ok(datos.localidades.length > 3000);
+  const campo = require("../lib/documentos").COMPRADOR.find(c => c.id === "localidad");
+  for (const [nombre, p] of datos.localidades) {
+    assert.ok(PROVINCIAS[p], nombre);
+    assert.ok(nombre.length <= campo.max, `${nombre} no entra en el campo Localidad`);
+  }
+});

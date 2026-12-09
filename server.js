@@ -13,6 +13,7 @@ const crypto = require("crypto");
 const { crearAlmacen, escribirAtomico } = require("./lib/almacen");
 const { crearDocumentos } = require("./lib/documentos");
 const { ahoraArgentina } = require("./lib/fechas");
+const { buscar: buscarLocalidades } = require("./lib/localidades");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cambiá estos dos valores antes de publicar el sitio en internet.
@@ -472,6 +473,9 @@ async function api(req, res, route, url) {
     }
     return send(res, 200, documentos.guardarEmpresa(body, imagenes));
   }
+
+  // ── Localidades oficiales, para autocompletar (datos guardados en el proyecto, no hace falta internet) ──
+  if (route === "/api/localidades" && method === "GET") return send(res, 200, buscarLocalidades(String(url.searchParams.get("q") || "").slice(0, 60)));
 
   // ── Compradores ──
   const mc = /^\/api\/compradores\/(\d{7,8})$/.exec(route);
