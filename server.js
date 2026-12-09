@@ -12,6 +12,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { crearAlmacen, escribirAtomico } = require("./lib/almacen");
 const { crearDocumentos } = require("./lib/documentos");
+const { ahoraArgentina } = require("./lib/fechas");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cambiá estos dos valores antes de publicar el sitio en internet.
@@ -38,7 +39,9 @@ const DOMINIO = /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/;
 const ESTADOS = ["disponible", "senado"];
 
 const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
-const documentos = crearDocumentos({ almacen, dirPlantillas: path.join(ROOT, "plantillas") });
+// `autosParaDocumentos` (más abajo) es lo que los documentos pueden hacer con los autos: buscarlos,
+// cambiarles el estado (ej. vendido) y guardarles datos privados (ej. la garantía).
+const documentos = crearDocumentos({ almacen, dirPlantillas: path.join(ROOT, "plantillas"), autos: { obtener: s => autosParaDocumentos.obtener(s), setEstado: (s, e) => autosParaDocumentos.setEstado(s, e), guardarPrivado: (s, c) => autosParaDocumentos.guardarPrivado(s, c), validarDominio: (s, d) => autosParaDocumentos.validarDominio(s, d) } });
 
 // ── Datos públicos ───────────────────────────────────────────────────────────
 function readCars() {
@@ -76,7 +79,54 @@ function leerPrecio(d) {
   if (!/^\d{1,11}$/.test(monto) || Number(monto) <= 0) throw httpError(400, "El precio de referencia tiene que ser un número mayor a cero, sin centavos.");
   return { moneda: d.precio_moneda === "US$" ? "US$" : "$", monto: Number(monto) };
 }
-const conPrivados = (c, priv) => ({ ...c, dominio: (priv[c.slug] || {}).dominio || "", precio: (priv[c.slug] || {}).precio || null });
+// El auto con sus datos privados, para el panel. La garantía vale hasta el día del vencimiento inclusive.
+function conPrivados(c, priv, vendido = false) {
+  const p = priv[c.slug] || {};
+  const garantia = p.entrega ? { hasta: p.entrega.garantiaHasta, vigente: ahoraArgentina().iso <= p.entrega.garantiaHasta } : null;
+  return { ...c, dominio: p.dominio || "", precio: p.precio || null, entrega: p.entrega || null, garantia, vendido };
+}
+
+// ── Autos vendidos: salen de data/cars.js (público) y pasan a data/privado/vendidos.json ──
+const leerVendidos = () => almacen.leer("vendidos.json", []);
+const escribirVendidos = v => almacen.escribir("vendidos.json", v);
+
+const autosParaDocumentos = {
+  obtener(slug) {
+    const priv = leerPrivados();
+    const c = readCars().find(x => x.slug === slug);
+    if (c) return conPrivados(c, priv);
+    const v = leerVendidos().find(x => x.slug === slug);
+    return v ? conPrivados({ ...v, estado: "vendido" }, priv, true) : null;
+  },
+  // Vendido: sale de la web. Si se anula la venta, vuelve a la web con el mismo código.
+  setEstado(slug, estado) {
+    const cars = readCars(), vendidos = leerVendidos();
+    const i = cars.findIndex(c => c.slug === slug), j = vendidos.findIndex(c => c.slug === slug);
+    if (estado === "vendido") {
+      if (i < 0) return;
+      const [car] = cars.splice(i, 1);
+      vendidos.unshift({ ...publico(car), estado: "vendido", vendidoEl: new Date().toISOString() });
+      escribirVendidos(vendidos); // primero se guarda en vendidos, así el auto nunca queda en ningún lado
+      writeCars(cars);
+    } else if (j >= 0) {
+      const priv = leerPrivados();
+      validarDominio((priv[slug] || {}).dominio, slug, cars, priv); // la patente no puede chocar con otro auto activo
+      const [car] = vendidos.splice(j, 1);
+      cars.unshift({ ...car, estado });
+      writeCars(cars);
+      escribirVendidos(vendidos);
+    } else if (i >= 0 && cars[i].estado !== estado) {
+      cars[i].estado = estado;
+      writeCars(cars);
+    }
+  },
+  guardarPrivado(slug, cambios) {
+    const priv = leerPrivados(), p = priv[slug] = { ...priv[slug], ...cambios };
+    for (const k of Object.keys(cambios)) if (cambios[k] === null) delete p[k];
+    escribirPrivados(priv);
+  },
+  validarDominio(slug, dominio) { validarDominio(dominio, slug, readCars(), leerPrivados()); },
+};
 
 // ── Códigos públicos: cada auto nuevo toma el siguiente y nunca se reutiliza el de uno eliminado ──
 function siguienteCodigo(cars) {
@@ -244,28 +294,6 @@ function sendDocumento(res, { doc, html }, imprimir) {
   });
 }
 
-function buscarAuto(slug) {
-  const cars = readCars();
-  const car = cars.find(c => c.slug === slug);
-  if (!car) throw httpError(404, "Esa publicación ya no existe.");
-  return { cars, car };
-}
-
-// Auto con su patente, para un documento. Si el auto no tiene patente y el documento la pide, se usa la del formulario.
-function autoParaDocumento(body, tipo) {
-  const { cars, car } = buscarAuto(String(body.auto || ""));
-  const priv = leerPrivados();
-  let dominio = (priv[car.slug] || {}).dominio || "";
-  let dominioNuevo = "";
-  if (!dominio && tipo.pideDominio) {
-    dominioNuevo = normalizarDominio(body.dominio);
-    if (!dominioNuevo) throw httpError(400, "Cargá la patente del auto.");
-    validarDominio(dominioNuevo, car.slug, cars, priv);
-    dominio = dominioNuevo;
-  }
-  return { cars, car, auto: { ...car, dominio }, dominioNuevo };
-}
-
 async function api(req, res, route, url) {
   const method = req.method;
   // A cross-site page can't make these requests: the cookie is SameSite=Strict and bodies must be JSON.
@@ -335,24 +363,29 @@ async function api(req, res, route, url) {
 
   const m = /^\/api\/cars\/([a-z0-9-]+)$/.exec(route);
   if (m) {
-    const cars = readCars();
-    const idx = cars.findIndex(c => c.slug === m[1]);
-    if (idx < 0) throw httpError(404, "Esa publicación ya no existe.");
+    const cars = readCars(), vendidos = leerVendidos();
+    const idx = cars.findIndex(c => c.slug === m[1]), iv = vendidos.findIndex(c => c.slug === m[1]);
+    if (idx < 0 && iv < 0) throw httpError(404, "Esa publicación ya no existe.");
+    const vendido = idx < 0;
     if (method === "PUT") {
       const body = await readJson(req);
       const fields = cleanFields(body);
       if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
       const priv = leerPrivados();
       const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
-      validarDominio(dominio, m[1], cars, priv);
-      const car = { slug: m[1], codigo: cars[idx].codigo, ...fields, ...savePhotos(m[1], body.photos, body.cover, cars[idx]) };
-      cars[idx] = car;
+      if (!vendido) validarDominio(dominio, m[1], cars, priv);
+      else if (dominio && !DOMINIO.test(dominio)) throw httpError(400, `La patente "${dominio}" no es válida: tiene que ser AAA000 o AA000AA.`);
+      const anterior = vendido ? vendidos[iv] : cars[idx];
+      const car = { slug: m[1], codigo: anterior.codigo, ...fields, ...savePhotos(m[1], body.photos, body.cover, anterior) };
       priv[m[1]] = { ...priv[m[1]], dominio, precio };
       escribirPrivados(priv);
-      writeCars(cars);
-      return send(res, 200, conPrivados(car, priv));
+      // Un auto vendido se puede corregir, pero sigue vendido y fuera de la web. Su estado no se cambia a mano.
+      if (vendido) { vendidos[iv] = { ...publico(car), estado: "vendido", vendidoEl: anterior.vendidoEl }; escribirVendidos(vendidos); }
+      else { cars[idx] = car; writeCars(cars); }
+      return send(res, 200, autosParaDocumentos.obtener(m[1]));
     }
     if (method === "DELETE") {
+      if (vendido) throw httpError(400, "Un auto vendido no se puede eliminar: tiene sus documentos de venta.");
       const [gone] = cars.splice(idx, 1);
       const priv = leerPrivados(), privGone = priv[gone.slug] || null;
       delete priv[gone.slug];
@@ -366,70 +399,71 @@ async function api(req, res, route, url) {
     }
   }
 
-  // ── Empresa (datos que van en los documentos, logo y numeración) ──
+  // ── Vendidos y garantías ──
+  if (route === "/api/vendidos" && method === "GET") {
+    const priv = leerPrivados(), docs = documentos.listar("");
+    return send(res, 200, leerVendidos().map(v => {
+      const venta = docs.find(d => d.slug === v.slug && d.tipo === "recibo-venta" && d.estado === "vigente");
+      return { ...conPrivados({ ...v, estado: "vendido" }, priv, true), venta: venta ? { numero: venta.numero, fecha: venta.fecha, comprador: venta.comprador } : null };
+    }));
+  }
+  // Garantías vigentes, la que vence primero arriba.
+  if (route === "/api/garantias" && method === "GET") {
+    const priv = leerPrivados(), hoy = ahoraArgentina().iso;
+    const autos = [...readCars(), ...leerVendidos()];
+    const lista = [];
+    for (const [slug, p] of Object.entries(priv)) {
+      if (!p.entrega || p.entrega.garantiaHasta < hoy) continue;
+      const car = autos.find(c => c.slug === slug);
+      let comprador = "";
+      try { comprador = documentos.obtener("entrega", p.entrega.documento).doc.comprador.nombre; } catch {}
+      lista.push({ slug, codigo: car ? car.codigo : null, auto: car ? `${car.brand} ${car.model} ${car.year}` : slug, dominio: p.dominio || "", comprador,
+        entrega: p.entrega.fecha, hora: p.entrega.hora, hasta: p.entrega.garantiaHasta });
+    }
+    return send(res, 200, lista.sort((a, b) => a.hasta.localeCompare(b.hasta)));
+  }
+
+  // ── Empresa (datos que van en los documentos, logos y numeración) ──
   if (route === "/api/empresa" && method === "GET") return send(res, 200, documentos.empresa());
   if (route === "/api/empresa" && method === "PUT") {
     const body = await readJson(req);
-    let imagenLogo = null;
-    if (body.logo && typeof body.logo.data === "string") {
-      const buf = dataUriABuffer(body.logo.data), ext = imageExt(buf);
+    const imagenes = {};
+    for (const [clave, v] of Object.entries(body.logos || {})) {
+      if (v === "defecto") { imagenes[clave] = "defecto"; continue; }
+      if (!v || typeof v.data !== "string") continue;
+      const buf = dataUriABuffer(v.data), ext = imageExt(buf);
       if (!ext) throw httpError(400, "El logo tiene que ser una imagen PNG, JPG o WebP.");
       if (buf.length > 3 * 1024 * 1024) throw httpError(400, "El logo pesa más de 3 MB. Usá una imagen más chica.");
-      imagenLogo = { buf, ext };
+      imagenes[clave] = { buf, ext };
     }
-    return send(res, 200, documentos.guardarEmpresa(body, { imagenLogo }));
+    return send(res, 200, documentos.guardarEmpresa(body, imagenes));
   }
 
   // ── Compradores ──
   const mc = /^\/api\/compradores\/(\d{7,8})$/.exec(route);
   if (mc && method === "GET") return send(res, 200, { comprador: documentos.comprador(mc[1]) });
 
-  // ── Documentos ──
+  // ── Documentos (las reglas de cada uno están en lib/tipos/) ──
   if (route === "/api/documentos/tipos" && method === "GET") return send(res, 200, documentos.describir());
-  if (route === "/api/documentos" && method === "GET") return send(res, 200, documentos.listar(url.searchParams.get("auto") || ""));
+  if (route === "/api/documentos" && method === "GET") {
+    const slug = url.searchParams.get("auto") || "";
+    return send(res, 200, { documentos: documentos.listar(slug), acciones: slug ? documentos.acciones(slug) : [] });
+  }
 
-  const md = /^\/api\/documentos\/([a-z0-9-]+)(?:\/(vista-previa|\d{4}-\d{8})(?:\/(anular))?)?$/.exec(route);
+  const md = /^\/api\/documentos\/([a-z0-9-]+)(?:\/(vista-previa|prellenado|\d{4}-\d{8})(?:\/(anular))?)?$/.exec(route);
   if (md) {
     const tipo = documentos.tipo(md[1]);
     const [, , numero, accion] = md;
-
-    if (numero === "vista-previa" && method === "POST") {
-      const body = await readJson(req);
-      let auto;
-      try { ({ auto } = autoParaDocumento(body, tipo)); }
-      catch (e) { if (e.status === 400) return send(res, 200, { errores: [e.message] }); throw e; }
-      return send(res, 200, documentos.vistaPrevia(tipo.id, body, auto));
-    }
-
-    if (!numero && method === "POST") {
-      const body = await readJson(req);
-      const { car, auto, dominioNuevo } = autoParaDocumento(body, tipo);
-      const doc = documentos.generar(tipo.id, body, auto);
-      // La patente cargada en el formulario queda guardada en el auto, y el auto cambia de estado (ej. Señado).
-      if (dominioNuevo) { const priv = leerPrivados(); priv[car.slug] = { ...priv[car.slug], dominio: dominioNuevo }; escribirPrivados(priv); }
-      if (tipo.estadoAuto) {
-        const cars = readCars(), c = cars.find(x => x.slug === car.slug);
-        if (c && c.estado !== tipo.estadoAuto) { c.estado = tipo.estadoAuto; writeCars(cars); }
-      }
-      return send(res, 201, doc);
-    }
-
-    if (numero && numero !== "vista-previa" && !accion && method === "GET")
-      return sendDocumento(res, documentos.obtener(tipo.id, numero), url.searchParams.get("imprimir") === "1");
-
-    if (numero && accion === "anular" && method === "POST") {
+    const esNumero = /^\d/.test(numero || "");
+    if (numero === "prellenado" && method === "GET") return send(res, 200, documentos.prellenar(tipo.id, url.searchParams.get("auto") || ""));
+    if (numero === "vista-previa" && method === "POST") return send(res, 200, documentos.vistaPrevia(tipo.id, await readJson(req)));
+    if (!numero && method === "POST") return send(res, 201, documentos.generar(tipo.id, await readJson(req)));
+    if (esNumero && !accion && method === "GET") return sendDocumento(res, documentos.obtener(tipo.id, numero), url.searchParams.get("imprimir") === "1");
+    if (esNumero && accion === "anular" && method === "POST") {
       const body = await readJson(req);
       const motivo = String(body.motivo || "").trim();
       if (!motivo) throw httpError(400, "Escribí el motivo de la anulación.");
-      const doc = documentos.anular(tipo.id, numero, motivo);
-      // Si se pidió y no queda otro documento vigente de ese tipo para el auto, el auto vuelve a estar disponible.
-      let liberado = false;
-      if (body.liberarAuto && tipo.estadoAuto) {
-        const quedan = documentos.listar(doc.auto.slug).some(d => d.tipo === tipo.id && d.estado === "vigente");
-        const cars = readCars(), c = cars.find(x => x.slug === doc.auto.slug);
-        if (!quedan && c && c.estado === tipo.estadoAuto) { c.estado = "disponible"; writeCars(cars); liberado = true; }
-      }
-      return send(res, 200, { doc, liberado });
+      return send(res, 200, documentos.anular(tipo.id, numero, motivo, { liberarAuto: !!body.liberarAuto }));
     }
   }
   throw httpError(404, "No encontrado.");

@@ -1,11 +1,17 @@
-// Montos en letras, formatos y armado de plantillas. Correr con: node --test
+// Montos en letras, fechas, garantía y armado de plantillas. Correr con: node --test
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { montoEnLetras, miles, formatoDni } = require("../lib/letras");
-const { completar, unirHojas, fechaArgentina } = require("../lib/documentos");
+const { completar, unirHojas } = require("../lib/documentos");
+const { ahoraArgentina, sumarDias, fechaCorta } = require("../lib/fechas");
+const entrega = require("../lib/tipos/entrega");
+
+const RAIZ = path.join(__dirname, "..");
+const plantilla = nombre => fs.readFileSync(path.join(RAIZ, "plantillas", nombre), "utf8");
+const EJEMPLO = { ...JSON.parse(fs.readFileSync(path.join(RAIZ, "docs", "documentos", "datos-ejemplo.json"), "utf8")), logo_grupo_src: "data:,", logo_marca_src: "data:," };
 
 const CASOS = [
   [1, "un peso", "un dólar estadounidense"],
@@ -48,27 +54,58 @@ test("formatos: miles con punto y DNI con puntos", () => {
   assert.equal(formatoDni("1234567"), "1.234.567");
 });
 
-test("fecha del día en hora argentina, aunque en UTC ya sea el día siguiente", () => {
-  assert.deepEqual(fechaArgentina(new Date("2026-12-10T02:30:00Z")), { dia: "9", mes: "diciembre", anio: "2026", iso: "2026-12-09" });
-  assert.equal(fechaArgentina(new Date("2026-01-01T03:00:00Z")).mes, "enero");
+test("fecha y hora del momento en Argentina, aunque en UTC ya sea el día siguiente", () => {
+  assert.deepEqual(ahoraArgentina(new Date("2026-12-10T02:30:00Z")), { dia: "9", mes: "diciembre", anio: "2026", iso: "2026-12-09", hora: "23:30" });
+  assert.equal(ahoraArgentina(new Date("2026-01-01T03:00:00Z")).mes, "enero");
+  assert.equal(ahoraArgentina(new Date("2026-06-15T03:05:00Z")).hora, "00:05");
 });
 
-test("plantilla: escapa lo ingresado, completa todos los campos y no toca los textos legales", () => {
-  const plantilla = fs.readFileSync(path.join(__dirname, "..", "plantillas", "recibo-sena.html"), "utf8");
-  const ejemplo = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "recibo-sena", "datos-ejemplo.json"), "utf8"));
-  const html = completar(plantilla, { ...ejemplo, comprador_nombre: 'Ana <b>"Test"</b> & Cía' });
-  assert.ok(!html.includes("{{"), "quedó un campo sin completar");
-  assert.ok(html.includes("Ana &lt;b&gt;&quot;Test&quot;&lt;/b&gt; &amp; Cía"));
-  assert.ok(!html.includes("<b>\"Test\"</b>"));
-  for (const legal of plantilla.match(/<p class="legal">[\s\S]*?<\/p>/g)) assert.ok(html.includes(legal), "cambió un texto legal");
-  assert.throws(() => completar(plantilla, {}), /no se completaron/);
+// Garantía: entrega + 90 días corridos.
+const VENCIMIENTOS = [
+  ["2026-12-09", "2027-03-09", "el ejemplo del pedido"],
+  ["2027-10-15", "2028-01-13", "cruza fin de año"],
+  ["2026-11-30", "2027-02-28", "termina en febrero de un año común"],
+  ["2027-12-01", "2028-02-29", "termina el 29 de febrero de un año bisiesto"],
+  ["2028-01-01", "2028-03-31", "pasa por febrero bisiesto (29 días)"],
+  ["2027-01-01", "2027-04-01", "pasa por febrero común (28 días)"],
+  ["2027-12-31", "2028-03-30", "arranca el último día del año y pasa por febrero bisiesto"],
+];
+for (const [desde, hasta, caso] of VENCIMIENTOS) {
+  test(`garantía de 90 días: ${fechaCorta(desde)} → ${fechaCorta(hasta)} (${caso})`, () => {
+    assert.equal(entrega.vencimiento(desde), hasta);
+    assert.equal(sumarDias(desde, 90), hasta);
+    assert.equal(entrega.datos({ fecha_entrega: desde, hora_entrega: "10:00", version: "x" }).fecha_vencimiento, fechaCorta(hasta));
+  });
+}
+
+test("plantillas: escapan lo ingresado, completan todos los campos y no tocan los textos legales", () => {
+  for (const nombre of ["recibo-sena.html", "recibo-venta.html", "indemnidad-entrega.html", "garantia.html"]) {
+    const p = plantilla(nombre);
+    const html = completar(p, { ...EJEMPLO, comprador_nombre: 'Ana <b>"Test"</b> & Cía' });
+    assert.ok(!html.includes("{{"), `${nombre}: quedó un campo sin completar`);
+    assert.ok(html.includes("Ana &lt;b&gt;&quot;Test&quot;&lt;/b&gt; &amp; Cía"), nombre);
+    assert.ok(!html.includes('<b>"Test"</b>'), nombre);
+    // Los textos legales son iguales a los de la plantilla, salvo los campos completados.
+    for (const legal of p.match(/<p class="legal"[\s\S]*?<\/p>|<ol class="legal">[\s\S]*?<\/ol>/g) || []) {
+      const fijo = legal.split(/\{\{[a-z_]+\}\}/);
+      for (const trozo of fijo) assert.ok(html.includes(trozo), `${nombre}: cambió un texto legal`);
+    }
+  }
+  assert.throws(() => completar(plantilla("recibo-sena.html"), {}), /no se completaron/);
 });
 
-test("original y duplicado: dos hojas en el mismo documento", () => {
-  const plantilla = fs.readFileSync(path.join(__dirname, "..", "plantillas", "recibo-sena.html"), "utf8");
-  const ejemplo = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "docs", "recibo-sena", "datos-ejemplo.json"), "utf8"));
-  const html = unirHojas([completar(plantilla, { ...ejemplo, ejemplar: "Original" }), completar(plantilla, { ...ejemplo, ejemplar: "Duplicado" })]);
-  assert.equal(html.match(/<main class="hoja">/g).length, 2);
-  assert.equal(html.match(/<\/html>/g).length, 1);
-  assert.ok(html.indexOf("Original") < html.indexOf("Duplicado"));
+test("las plantillas son las de docs/documentos sin cambios", () => {
+  for (const [p, d] of [["recibo-sena", "recibo-sena-template"], ["recibo-venta", "recibo-venta-template"], ["indemnidad-entrega", "indemnidad-entrega-template"], ["garantia", "garantia-template"]])
+    assert.equal(plantilla(p + ".html"), fs.readFileSync(path.join(RAIZ, "docs", "documentos", d + ".html"), "utf8"), p);
+});
+
+test("varias hojas en un documento: cada una en su página, sin saltos de más", () => {
+  const sena = unirHojas([completar(plantilla("recibo-sena.html"), { ...EJEMPLO, ejemplar: "Original" }), completar(plantilla("recibo-sena.html"), { ...EJEMPLO, ejemplar: "Duplicado" })]);
+  assert.equal(sena.match(/<main class="hoja">/g).length, 2);
+  assert.equal(sena.match(/<\/html>/g).length, 1);
+  assert.ok(sena.indexOf("Original") < sena.indexOf("Duplicado"));
+  assert.ok(!sena.includes(".hoja{break-after:page}"), "no tiene que agregar otro salto: la plantilla ya lo trae");
+  const docs = unirHojas([completar(plantilla("indemnidad-entrega.html"), { ...EJEMPLO, ejemplar: "Ejemplar 1 de 2" }), completar(plantilla("indemnidad-entrega.html"), { ...EJEMPLO, ejemplar: "Ejemplar 2 de 2" }), completar(plantilla("garantia.html"), EJEMPLO)]);
+  assert.equal(docs.match(/<main class="hoja">/g).length, 3);
+  assert.match(docs, /\.hoja\+\.hoja\{break-before:page\}/);
 });

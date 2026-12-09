@@ -4,30 +4,24 @@
 <meta charset="utf-8">
 <title>Recibo de seña {{numero_recibo}}</title>
 <!--
-  TEMPLATE: Recibo de seña (A4, una página, listo para imprimir o convertir a PDF)
+  TEMPLATE: recibo-sena (A4, una página por ejemplar, listo para imprimir o guardar como PDF)
+  Campos entre llaves dobles: {{campo}}. Tipografías embebidas: se ve igual sin internet.
+  Para varios ejemplares en un mismo documento, repetir el bloque <main class="hoja"> completo:
+  el CSS ya pone un salto de página entre hojas.
 
-  Sintaxis de campos: {{nombre_del_campo}} (compatible con Mustache / Handlebars / reemplazo simple).
-  Las tipografías van embebidas: no necesita internet para verse igual.
-
-  CAMPOS DE LA OPERACIÓN
-    numero_recibo            Número correlativo, ej. "0001-00000123"
-    ejemplar                 "Original" o "Duplicado"
-    fecha_dia, fecha_mes, fecha_anio   ej. "30", "septiembre", "2025"
+  CAMPOS DE ESTE DOCUMENTO
+    numero_recibo, ejemplar ("Original" / "Duplicado")
+    fecha_dia, fecha_mes (en letras), fecha_anio
     comprador_nombre, comprador_dni, comprador_domicilio, comprador_localidad, comprador_telefono
-    moneda                   ej. "US$" o "$"
-    monto_sena               ej. "200"            monto_sena_letras     ej. "doscientos dólares estadounidenses"
-    precio_total             ej. "5.000.000"      precio_total_letras   ej. "cinco millones de ..."
-    saldo                    precio_total - monto_sena, ya formateado
-    fecha_transferencia      Día de la transferencia acordado, ej. "15/10/2025" (si no está definido, dejar vacío)
+    moneda ("US$" o "$"), monto_sena, monto_sena_letras, precio_total, precio_total_letras, saldo
+    fecha_transferencia (opcional), observaciones (opcional)
     vehiculo_dominio, vehiculo_marca, vehiculo_modelo, vehiculo_anio
-    observaciones            Texto libre (puede quedar vacío)
 
-  CAMPOS DE LA EMPRESA (fijos por agencia, salen de la configuración)
-    logo_src                 URL o data URI del logo
-    empresa_grupo            ej. "ARMAR GROUP"
-    empresa_marca            ej. "Masiv Motors"
-    empresa_rubros           ej. "Multimarcas, compra, venta y financiación"
-    empresa_razon_social, empresa_domicilio, empresa_cp, empresa_cuit
+  CAMPOS DE LA EMPRESA (fijos, salen de "Datos de la empresa")
+    logo_grupo_src           Escudo de Armar Group (URL o data URI)
+    logo_marca_src           Logo de Masiv Motors (URL o data URI)
+    empresa_grupo, empresa_marca, empresa_rubros
+    empresa_razon_social, empresa_domicilio, empresa_cp, empresa_cuit, empresa_instagram
     horario_semana, horario_finde
 -->
 <style>
@@ -40,25 +34,30 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#e9e7e2}
 body{font-family:'Source Sans 3',Arial,sans-serif;color:#1f1f1f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.hoja{width:210mm;height:297mm;margin:0 auto;background:#fff;display:grid;grid-template-columns:58mm 1fr;overflow:hidden}
+.hoja{width:210mm;height:297mm;margin:0 auto;background:#fff;display:grid;grid-template-columns:58mm 1fr;overflow:hidden;position:relative}
+.hoja+.hoja{break-before:page}
 @media screen{.hoja{margin:12mm auto;box-shadow:0 8px 30px rgba(0,0,0,.15)}}
 @media print{html,body{background:#fff}.hoja{margin:0;box-shadow:none}}
 
+/* Franja de marca (colores del logo de Masiv Motors) */
+.franja{position:absolute;top:0;left:0;right:0;height:2.2mm;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.franja i:nth-child(1){background:#e02020}.franja i:nth-child(2){background:#0028f8}.franja i:nth-child(3){background:#f8a000}
+
 /* Columna de marca */
-.marca{border-right:.4mm solid #1f1f1f;padding:14mm 7mm 12mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5mm}
-.marca img{width:30mm;height:auto}
-.grupo{font-weight:700;letter-spacing:.12em;font-size:9.5pt;margin-top:-2mm}
-.nombre{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:23pt;line-height:1;margin-top:6mm}
+.marca{border-right:.4mm solid #1f1f1f;padding:15mm 7mm 12mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6mm}
+.marca .escudo{width:32mm;height:auto}
+.marca .logo{width:42mm;height:auto;margin-top:4mm}
 .rubros{font-size:9pt;line-height:1.5;color:#444;max-width:40mm}
 .dato{margin-top:auto;font-size:8.5pt;line-height:1.55;color:#333}
 .dato b{display:block;font-size:8pt;font-weight:700;color:#1f1f1f;margin-top:4mm}
 .dato b:first-child{margin-top:0}
 
 /* Cuerpo */
-.cuerpo{padding:13mm 13mm 11mm 11mm;display:flex;flex-direction:column}
+.cuerpo{padding:14mm 13mm 11mm 11mm;display:flex;flex-direction:column}
 .cab{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;border-bottom:.4mm solid #1f1f1f;padding-bottom:4mm}
 .cab h1{margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:26pt;line-height:1}
-.cab .num{text-align:right;font-size:9pt;line-height:1.5;color:#444}
+.cab h1.largo{font-size:17pt;line-height:1.15}
+.cab .num{text-align:right;font-size:9pt;line-height:1.5;color:#444;flex:none}
 .cab .num strong{display:block;font-size:12pt;color:#1f1f1f;font-variant-numeric:tabular-nums}
 .ejemplar{display:inline-block;margin-top:1mm;border:.3mm solid #1f1f1f;padding:0 2.5mm;font-size:8pt;font-weight:700;color:#1f1f1f}
 .fecha{margin:4mm 0 0;font-size:10pt;text-align:right}
@@ -68,23 +67,27 @@ h2{margin:6mm 0 2mm;font-size:8.5pt;font-weight:700;letter-spacing:.06em;color:#
 .campo{border-bottom:.25mm solid #b9b4aa;padding-bottom:.8mm;min-height:9.5mm}
 .campo span{display:block;font-size:7.5pt;color:#6a6458}
 .campo p{margin:.4mm 0 0;font-size:10.5pt;font-weight:600;min-height:4.5mm}
-.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
 
-.montos{margin-top:5mm;border:.35mm solid #1f1f1f;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.montos{margin-top:5mm;border:.35mm solid #1f1f1f;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .montos div{padding:3mm 3.5mm}
 .montos div+div{border-left:.25mm solid #b9b4aa}
 .montos span{display:block;font-size:7.5pt;color:#6a6458}
 .montos strong{display:block;font-size:14pt;font-variant-numeric:tabular-nums;margin-top:.5mm;white-space:nowrap}
 .montos em{display:block;font-style:normal;font-size:8pt;color:#444;margin-top:.8mm;line-height:1.3}
-.montos .sena{background:#f1eee7}
-.limite{margin:2mm 0 0;font-size:9pt;color:#444}
+.montos .dest{background:#f1eee7}
 .legal{font-size:9.2pt;line-height:1.5;text-align:justify;margin:3mm 0 0}
+.legal.chico{font-size:8.8pt;line-height:1.45}
+ol.legal{padding-left:5mm}
+ol.legal li{margin-bottom:1.6mm}
+.dd{font-weight:700;border-bottom:.25mm solid #b9b4aa;padding:0 .6mm}
 
 .empresa{margin-top:4mm;font-size:9pt;line-height:1.55}
 .empresa b{font-weight:700}
 .obs{margin-top:1mm;border:.25mm solid #b9b4aa;min-height:17mm;padding:2mm 3mm;font-size:9.5pt;line-height:1.45;white-space:pre-line}
 
 .firmas{margin-top:auto;padding-top:8mm;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10mm}
+.firmas.una{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .firma{border-top:.3mm solid #1f1f1f;padding-top:1.5mm;font-size:8.5pt;line-height:1.6;color:#444}
 .firma b{color:#1f1f1f;font-size:9pt}
 .pie{margin-top:5mm;font-size:7.5pt;color:#8a8478;text-align:right}
@@ -92,19 +95,18 @@ h2{margin:6mm 0 2mm;font-size:8.5pt;font-weight:700;letter-spacing:.06em;color:#
 </head>
 <body>
 <main class="hoja">
-
+<div class="franja" aria-hidden="true"><i></i><i></i><i></i></div>
 <aside class="marca">
-<img src="{{logo_src}}" alt="Logo {{empresa_grupo}}">
-<div class="grupo">{{empresa_grupo}}</div>
-<div class="nombre">{{empresa_marca}}</div>
+<img class="escudo" src="{{logo_grupo_src}}" alt="{{empresa_grupo}}">
+<img class="logo" src="{{logo_marca_src}}" alt="{{empresa_marca}}">
 <div class="rubros">{{empresa_rubros}}</div>
 <div class="dato">
 <b>Horario de atención</b>{{horario_semana}}<br>{{horario_finde}}
 <b>Dirección</b>{{empresa_domicilio}}<br>C.P. {{empresa_cp}}
 <b>CUIT</b>{{empresa_cuit}}
+<b>Instagram</b>@{{empresa_instagram}}
 </div>
 </aside>
-
 <section class="cuerpo">
 <header class="cab">
 <h1>Recibo de seña</h1>
@@ -122,7 +124,7 @@ h2{margin:6mm 0 2mm;font-size:8.5pt;font-weight:700;letter-spacing:.06em;color:#
 </div>
 
 <div class="montos">
-<div class="sena"><span>La cantidad de</span><strong>{{moneda}} {{monto_sena}}</strong><em>Son {{monto_sena_letras}}</em></div>
+<div class="dest"><span>La cantidad de</span><strong>{{moneda}} {{monto_sena}}</strong><em>Son {{monto_sena_letras}}</em></div>
 <div><span>Como seña de la cantidad de</span><strong>{{moneda}} {{precio_total}}</strong><em>{{precio_total_letras}}</em></div>
 <div><span>Saldo a abonar</span><strong>{{moneda}} {{saldo}}</strong><em>En el día de la transferencia</em></div>
 </div>
@@ -149,7 +151,7 @@ h2{margin:6mm 0 2mm;font-size:8.5pt;font-weight:700;letter-spacing:.06em;color:#
 <div class="firma"><b>Firma del comprador</b><br>Aclaración:<br>DNI:</div>
 <div class="firma"><b>Firma {{empresa_razon_social}}</b><br>Aclaración:</div>
 </div>
-<p class="pie">{{empresa_marca}} · Recibo N.º {{numero_recibo}} · {{ejemplar}}</p>
+<p class="pie">{{empresa_marca}}, recibo de seña N.º {{numero_recibo}}, {{ejemplar}}</p>
 </section>
 </main>
 </body>

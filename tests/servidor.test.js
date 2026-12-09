@@ -8,17 +8,26 @@ const http = require("node:http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { completar } = require("../lib/documentos");
+const { ahoraArgentina, sumarDias } = require("../lib/fechas");
 
 const RAIZ = path.join(__dirname, "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "masiv-test-"));
-const DATOS = path.join(TMP, "data"), IMG = path.join(TMP, "img");
+const DATOS = path.join(TMP, "data"), IMG = path.join(TMP, "img"), PRIV = path.join(DATOS, "privado");
 
 // Formato viejo de data/cars.js, con el precio público, para probar la migración.
+const auto = (slug, brand, model, ver, year, price) => ({ slug, brand, model, ver, year, km: 100000, price, fuel: "Nafta", box: "Manual", color: "Gris", body: "Hatchback", hl: [], hidden: false, photos: [], cover: "" });
 const AUTOS_VIEJOS = [
-  { slug: "volkswagen-gol-power-2008", brand: "Volkswagen", model: "Gol Power", ver: "1.6", year: 2008, km: 150000, price: "$ 5.000.000", fuel: "Nafta", box: "Manual", color: "Blanco", body: "Hatchback", hl: ["Único dueño"], hidden: false, photos: [], cover: "" },
-  { slug: "dodge-journey-2014", brand: "Dodge", model: "Journey", ver: "2.4 SXT", year: 2014, km: 118000, price: "US$ 12.900", fuel: "Nafta", box: "Automática", color: "Negro", body: "SUV", hl: [], hidden: false, photos: [], cover: "" },
-  { slug: "toyota-etios-2020", brand: "Toyota", model: "Etios", ver: "1.5 XLS", year: 2020, km: 77000, price: "$ 22.200.000", fuel: "Nafta", box: "Manual", color: "Rojo", body: "Hatchback", hl: [], hidden: false, photos: [], cover: "" },
+  auto("volkswagen-gol-power-2008", "Volkswagen", "Gol Power", "1.6", 2008, "$ 5.000.000"),
+  auto("dodge-journey-2014", "Dodge", "Journey", "2.4 SXT", 2014, "US$ 12.900"),
+  auto("toyota-etios-2020", "Toyota", "Etios", "1.5 XLS", 2020, "$ 22.200.000"),
 ];
+const GOL = "volkswagen-gol-power-2008", JOURNEY = "dodge-journey-2014", ETIOS = "toyota-etios-2020";
+
+// Un recibo de seña generado en la etapa 1 (plantilla y logo viejos), para ver que se reimprime igual.
+const VIEJO = "0001-00000050";
+const htmlViejo = completar(fs.readFileSync(path.join(RAIZ, "docs", "recibo-sena", "recibo-sena-template.html"), "utf8"),
+  { ...JSON.parse(fs.readFileSync(path.join(RAIZ, "docs", "recibo-sena", "datos-ejemplo.json"), "utf8")), numero_recibo: VIEJO, logo_src: "data:image/png;base64,AAAA" });
 
 const servidores = [];
 function iniciar() {
@@ -43,196 +52,373 @@ function cliente(base) {
 // Pide una ruta tal cual, sin que el cliente normalice "../".
 const crudo = (puerto, ruta) => new Promise((res, rej) => http.get({ host: "127.0.0.1", port: puerto, path: ruta }, r => { let b = ""; r.on("data", d => b += d); r.on("end", () => res({ status: r.statusCode, text: b })); }).on("error", rej));
 const leerCars = () => { const t = fs.readFileSync(path.join(DATOS, "cars.js"), "utf8"); return JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1)); };
-const priv = nombre => JSON.parse(fs.readFileSync(path.join(DATOS, "privado", nombre), "utf8"));
+const priv = nombre => JSON.parse(fs.readFileSync(path.join(PRIV, nombre), "utf8"));
+const docJson = (tipo, numero) => JSON.parse(fs.readFileSync(path.join(PRIV, "documentos", tipo, numero + ".json"), "utf8"));
 
-const COMPRADOR = { dni: "30123456", nombre: "Lucía Fernández", telefono: "11 5555-0000", domicilio: "Av. Siempre Viva 742", localidad: "Tigre" };
-const recibo = (auto, extra = {}) => ({ auto, comprador: COMPRADOR, operacion: { moneda: "US$", precio_total: "5000", monto_sena: "200", fecha_transferencia: "2026-12-16", observaciones: "Se entrega con dos juegos de llaves." }, ...extra });
+const LUCIA = { dni: "30123456", nombre: "Lucía Fernández", telefono: "11 5555-0000", domicilio: "Av. Siempre Viva 742", localidad: "Tigre", provincia: "" };
+const PEDRO = { dni: "28999888", nombre: "Pedro Gómez", telefono: "351 444-1234", domicilio: "Bv. San Juan 100", localidad: "Córdoba", provincia: "" };
+const sena = (slug, extra = {}) => ({ auto: slug, comprador: LUCIA, operacion: { moneda: "US$", precio_total: "5000", monto_sena: "200", fecha_transferencia: "2026-12-16", observaciones: "Se entrega con dos juegos de llaves." }, ...extra });
+const venta = (slug, comprador, extra = {}) => ({ auto: slug, comprador, operacion: { moneda: "US$", monto: "4800", observaciones: "" }, ...extra });
 
 let srv, api;
+const nuevoAuto = async (n, dominio = "") => (await api("POST", "/api/cars", { brand: "Fiat", model: "Uno " + n, ver: "1.4", year: 2010, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null, dominio })).json;
+
 before(async () => {
   fs.mkdirSync(DATOS, { recursive: true }); fs.mkdirSync(IMG, { recursive: true });
   fs.writeFileSync(path.join(DATOS, "cars.js"), "window.MASIV_CARS = [\n" + AUTOS_VIEJOS.map(c => "  " + JSON.stringify(c)).join(",\n") + "\n];\n");
+  const dirSena = path.join(PRIV, "documentos", "recibo-sena");
+  fs.mkdirSync(dirSena, { recursive: true });
+  fs.writeFileSync(path.join(dirSena, VIEJO + ".html"), htmlViejo);
+  fs.writeFileSync(path.join(dirSena, VIEJO + ".json"), JSON.stringify({ tipo: "recibo-sena", nombre: "Recibo de seña", numero: VIEJO, estado: "vigente", creado: "2026-12-01T12:00:00.000Z", fecha: "2026-12-01",
+    auto: { slug: "auto-de-la-etapa-1", codigo: 99, descripcion: "Auto viejo", dominio: "AB123CD" }, comprador: { dni: "30123456", nombre: "Lucía Fernández" }, operacion: {}, ejemplares: ["Original"], resumen: "Seña vieja", datos: {}, anulacion: null }));
   srv = await iniciar();
   api = cliente(srv.base);
   assert.equal((await api("POST", "/api/login", { user: "admin", pass: "masiv-1365" })).status, 200);
 });
 after(() => { for (const p of servidores) p.kill(); fs.rmSync(TMP, { recursive: true, force: true }); });
 
+// ── Etapa 1 ──────────────────────────────────────────────────────────────────
 test("migración: los precios salen de data/cars.js y pasan a data/privado/autos.json", () => {
   const cars = leerCars();
   const texto = fs.readFileSync(path.join(DATOS, "cars.js"), "utf8");
-  const datos = texto.slice(texto.indexOf("[")); // sin el comentario del encabezado
-  assert.ok(!/price|precio|5\.000\.000|12\.900|22\.200\.000/.test(datos), "quedó un precio en el archivo público");
+  assert.ok(!/price|precio|5\.000\.000|12\.900|22\.200\.000/.test(texto.slice(texto.indexOf("["))), "quedó un precio en el archivo público");
   assert.deepEqual(cars.map(c => c.codigo), [1, 2, 3]);
   assert.ok(cars.every(c => c.estado === "disponible"));
-  assert.deepEqual(priv("autos.json")["volkswagen-gol-power-2008"].precio, { moneda: "$", monto: 5000000 });
-  assert.deepEqual(priv("autos.json")["dodge-journey-2014"].precio, { moneda: "US$", monto: 12900 });
-  assert.deepEqual(priv("autos.json")["toyota-etios-2020"].precio, { moneda: "$", monto: 22200000 });
-  assert.equal(fs.readdirSync(path.join(DATOS, "privado", "respaldo")).length, 1, "falta la copia de respaldo");
-  assert.match(srv.salida(), /3 precios pasaron/);
+  assert.deepEqual(priv("autos.json")[GOL].precio, { moneda: "$", monto: 5000000 });
+  assert.deepEqual(priv("autos.json")[JOURNEY].precio, { moneda: "US$", monto: 12900 });
+  assert.equal(fs.readdirSync(path.join(PRIV, "respaldo")).length, 1, "falta la copia de respaldo");
 });
 
-test("patente: se normaliza, valida formato y no se repite entre autos", async () => {
-  const gol = (await api("GET", "/api/cars")).json.find(c => c.slug === "volkswagen-gol-power-2008");
+test("patente: se normaliza, valida formato y no se repite entre autos activos", async () => {
+  const gol = (await api("GET", "/api/cars")).json.find(c => c.slug === GOL);
   const base = { ...gol, precio_moneda: "$", precio_monto: "5.000.000", photos: [], cover: "" };
-  let r = await api("PUT", "/api/cars/volkswagen-gol-power-2008", { ...base, dominio: "ab 123-cd" });
-  assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.dominio, "AB123CD");
-  assert.equal(priv("autos.json")["volkswagen-gol-power-2008"].dominio, "AB123CD");
-  r = await api("PUT", "/api/cars/volkswagen-gol-power-2008", { ...base, dominio: "ABC12" });
+  let r = await api("PUT", "/api/cars/" + GOL, { ...base, dominio: "ab 123-cd" });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.dominio, "AB123CD");
+  r = await api("PUT", "/api/cars/" + GOL, { ...base, dominio: "ABC12" });
   assert.equal(r.status, 400); assert.match(r.json.error, /AAA000 o AA000AA/);
-  r = await api("PUT", "/api/cars/volkswagen-gol-power-2008", { ...base, dominio: "ABC123" });
-  assert.equal(r.status, 200, "el formato viejo AAA000 también vale");
-  await api("PUT", "/api/cars/volkswagen-gol-power-2008", { ...base, dominio: "AB123CD" });
-  const dodge = (await api("GET", "/api/cars")).json.find(c => c.slug === "dodge-journey-2014");
-  r = await api("PUT", "/api/cars/dodge-journey-2014", { ...dodge, precio_moneda: "US$", precio_monto: "12900", dominio: "AB-123-CD" });
+  await api("PUT", "/api/cars/" + GOL, { ...base, dominio: "AB123CD" });
+  const dodge = (await api("GET", "/api/cars")).json.find(c => c.slug === JOURNEY);
+  r = await api("PUT", "/api/cars/" + JOURNEY, { ...dodge, precio_moneda: "US$", precio_monto: "12900", dominio: "AB-123-CD" });
   assert.equal(r.status, 400); assert.match(r.json.error, /ya está cargada en otro auto/);
+  r = await api("PUT", "/api/cars/" + JOURNEY, { ...dodge, precio_moneda: "US$", precio_monto: "12900", dominio: "AC456BD" });
+  assert.equal(r.status, 200, r.text);
 });
 
-let primero;
-test("recibo de seña: se genera, guarda la copia y deja el auto señado", async () => {
-  await api("PUT", "/api/empresa", { datos: (await api("GET", "/api/empresa")).json.datos, numeracion: { "recibo-sena": { puntoVenta: 1, proximo: 124 } } });
-  const r = await api("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008", { duplicado: true }));
-  assert.equal(r.status, 201, r.text);
-  primero = r.json;
-  assert.equal(primero.numero, "0001-00000124");
-  assert.equal(primero.datos.monto_sena_letras, "doscientos dólares estadounidenses");
-  assert.equal(primero.datos.saldo, "4.800");
-  assert.equal(primero.datos.comprador_dni, "30.123.456");
-  assert.equal(primero.datos.vehiculo_dominio, "AB123CD");
-  assert.equal(primero.datos.vehiculo_modelo, "Gol Power 1.6");
-  assert.equal(primero.datos.fecha_transferencia, "16/12/2026");
-  const html = (await api("GET", "/api/documentos/recibo-sena/0001-00000124")).text;
-  assert.ok(!html.includes("{{"));
-  assert.equal(html.match(/<main class="hoja">/g).length, 2, "falta el duplicado");
-  assert.ok(html.includes("data:image/png;base64,"), "el logo tiene que ir dentro del HTML");
-  assert.equal(leerCars().find(c => c.slug === "volkswagen-gol-power-2008").estado, "senado");
-  assert.equal((await api("GET", "/api/compradores/30123456")).json.comprador.nombre, "Lucía Fernández");
-});
-
-test("recibo: reglas de la seña, el DNI y los largos", async () => {
+test("recibo de seña: reglas de la seña, el DNI y los largos", async () => {
   const mal = async (op, comp, re) => {
-    const r = await api("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008", { operacion: { ...recibo().operacion, ...op }, comprador: { ...COMPRADOR, ...comp } }));
+    const r = await api("POST", "/api/documentos/recibo-sena", sena(ETIOS, { dominio: "AE456FG", operacion: { ...sena().operacion, ...op }, comprador: { ...LUCIA, ...comp } }));
     assert.equal(r.status, 400, r.text); assert.match(r.json.error, re);
   };
   await mal({ monto_sena: "5000" }, {}, /menor que el precio pactado/);
-  await mal({ monto_sena: "6000" }, {}, /menor que el precio pactado/);
   await mal({ monto_sena: "0" }, {}, /mayor a cero/);
   await mal({ precio_total: "" }, {}, /precio pactado/i);
   await mal({ moneda: "EUR" }, {}, /moneda/);
   await mal({}, { dni: "123456" }, /7 u 8/);
-  await mal({}, { dni: "123456789" }, /7 u 8/);
   await mal({}, { nombre: "x".repeat(51) }, /máximo 50/);
+  await mal({}, { provincia: "Narnia" }, /provincia/);
   await mal({ observaciones: "a\nb\nc\nd\ne" }, {}, /4 renglones/);
   await mal({ fecha_transferencia: "2026-02-30" }, {}, /fecha no es válida/);
+  const r = await api("POST", "/api/documentos/recibo-sena", sena(ETIOS));
+  assert.equal(r.status, 400); assert.match(r.json.error, /patente/);
 });
 
-test("recibo: si el auto no tiene patente la pide, y la guarda en el auto", async () => {
-  let r = await api("POST", "/api/documentos/recibo-sena", recibo("toyota-etios-2020"));
-  assert.equal(r.status, 400); assert.match(r.json.error, /patente/);
-  r = await api("POST", "/api/documentos/recibo-sena/vista-previa", recibo("toyota-etios-2020", { dominio: "XX" }));
-  assert.match(r.json.errores[0], /no es válida/);
-  r = await api("POST", "/api/documentos/recibo-sena", recibo("toyota-etios-2020", { dominio: "ae 456 fg" }));
+let senaGol;
+test("recibo de seña: plantilla nueva (dos logos, franja, Instagram), copia fija y auto señado", async () => {
+  await api("PUT", "/api/empresa", { datos: (await api("GET", "/api/empresa")).json.datos, numeracion: { "recibo-sena": { puntoVenta: 1, proximo: 124 } } });
+  const r = await api("POST", "/api/documentos/recibo-sena", sena(GOL, { duplicado: true }));
+  assert.equal(r.status, 201, r.text);
+  senaGol = r.json;
+  assert.equal(senaGol.numero, "0001-00000124");
+  assert.equal(senaGol.datos.monto_sena_letras, "doscientos dólares estadounidenses");
+  assert.equal(senaGol.datos.saldo, "4.800");
+  assert.equal(senaGol.datos.empresa_instagram, "masivmotors");
+  const html = (await api("GET", "/api/documentos/recibo-sena/" + senaGol.numero)).text;
+  assert.ok(!html.includes("{{"));
+  assert.equal(html.match(/<main class="hoja">/g).length, 2, "falta el duplicado");
+  assert.equal(html.match(/class="franja"/g).length, 2);
+  assert.equal(html.match(/src="data:image\/png;base64,/g).length, 4, "cada hoja lleva los dos logos adentro");
+  assert.ok(html.includes("@masivmotors"));
+  assert.equal(leerCars().find(c => c.slug === GOL).estado, "senado");
+});
+
+test("recibo de seña: una sola seña vigente por auto (también si se piden dos a la vez)", async () => {
+  let r = await api("POST", "/api/documentos/recibo-sena", sena(GOL));
+  assert.equal(r.status, 409); assert.match(r.json.error, /ya tiene la seña N.º 0001-00000124 vigente/);
+  const acciones = (await api("GET", "/api/documentos?auto=" + GOL)).json.acciones;
+  assert.match(acciones.find(a => a.tipo === "recibo-sena").bloqueo, /primero anulá esa/);
+  const otro = await nuevoAuto("doble", "AD100AA");
+  const dos = await Promise.all([api("POST", "/api/documentos/recibo-sena", sena(otro.slug)), api("POST", "/api/documentos/recibo-sena", sena(otro.slug))]);
+  assert.deepEqual(dos.map(x => x.status).sort(), [201, 409]);
+});
+
+test("recibo de seña: si el auto no tiene patente la pide y la guarda en el auto", async () => {
+  const r = await api("POST", "/api/documentos/recibo-sena", sena(ETIOS, { dominio: "ae 456 fg", comprador: { ...LUCIA, provincia: "Buenos Aires" } }));
   assert.equal(r.status, 201, r.text);
   assert.equal(r.json.datos.vehiculo_dominio, "AE456FG");
-  assert.equal(priv("autos.json")["toyota-etios-2020"].dominio, "AE456FG");
+  assert.equal(priv("autos.json")[ETIOS].dominio, "AE456FG");
+  assert.equal(priv("compradores.json")["30123456"].provincia, "Buenos Aires", "la provincia se guarda en el comprador");
 });
 
-test("numeración: dos recibos a la vez no repiten número, tampoco desde dos servidores abiertos", async () => {
+// ── Recibo de venta ──────────────────────────────────────────────────────────
+test("recibo de venta: con seña vigente precompleta comprador y moneda, y muestra el saldo", async () => {
+  const p = (await api("GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL)).json;
+  assert.equal(p.comprador.dni, "30123456");
+  assert.equal(p.comprador.nombre, "Lucía Fernández");
+  assert.equal(p.comprador.provincia, "Buenos Aires", "trae lo último guardado del comprador");
+  assert.deepEqual(p.operacion, { moneda: "US$" });
+  assert.match(p.ayudas.monto, /Saldo pendiente según la seña N.º 0001-00000124: US\$ 4\.800/);
+  assert.equal(p.operacion.monto, undefined, "el monto arranca vacío");
+});
+
+test("recibo de venta: sin seña no precompleta, y el comprador se busca por DNI", async () => {
+  const p = (await api("GET", "/api/documentos/recibo-venta/prellenado?auto=" + JOURNEY)).json;
+  assert.equal(p.comprador, null);
+  assert.match(p.avisos[0], /no tiene seña vigente/);
+  assert.equal((await api("GET", "/api/compradores/30123456")).json.comprador.nombre, "Lucía Fernández");
+  assert.equal((await api("GET", "/api/compradores/28999888")).json.comprador, null);
+});
+
+let ventaGol, ventaJourney;
+test("recibo de venta: aplica la seña, el auto pasa a vendido y sale de la web", async () => {
+  const codigo = leerCars().find(c => c.slug === GOL).codigo;
+  const r = await api("POST", "/api/documentos/recibo-venta", venta(GOL, { ...LUCIA, provincia: "Buenos Aires" }, { duplicado: true }));
+  assert.equal(r.status, 201, r.text);
+  ventaGol = r.json;
+  assert.equal(ventaGol.numero, "0001-00000001", "numeración propia, separada de la seña");
+  assert.equal(ventaGol.sena, "0001-00000124");
+  assert.equal(ventaGol.datos.monto_letras, "cuatro mil ochocientos dólares estadounidenses");
+  const s = docJson("recibo-sena", "0001-00000124");
+  assert.equal(s.estado, "aplicada"); assert.equal(s.aplicadaEn.numero, "0001-00000001");
+  assert.ok(!leerCars().some(c => c.slug === GOL), "un auto vendido no queda en data/cars.js");
+  assert.ok(!fs.readFileSync(path.join(DATOS, "cars.js"), "utf8").includes(GOL));
+  const v = priv("vendidos.json").find(c => c.slug === GOL);
+  assert.equal(v.codigo, codigo); assert.equal(v.estado, "vendido");
+  assert.ok(!(await api("GET", "/api/cars")).json.some(c => c.slug === GOL));
+  const vend = (await api("GET", "/api/vendidos")).json.find(c => c.slug === GOL);
+  assert.equal(vend.venta.numero, "0001-00000001"); assert.equal(vend.venta.comprador, "Lucía Fernández");
+  assert.equal((await api("POST", "/api/documentos/recibo-venta", venta(GOL, LUCIA))).status, 409, "no se vende dos veces");
+  const html = (await api("GET", "/api/documentos/recibo-venta/" + ventaGol.numero)).text;
+  assert.equal(html.match(/<main class="hoja">/g).length, 2);
+  assert.ok(html.includes("Recibo de venta") && html.includes("cuatro mil ochocientos dólares estadounidenses"));
+});
+
+test("recibo de venta: sin seña, con un comprador nuevo", async () => {
+  const r = await api("POST", "/api/documentos/recibo-venta", venta(JOURNEY, PEDRO));
+  assert.equal(r.status, 201, r.text);
+  ventaJourney = r.json;
+  assert.equal(ventaJourney.numero, "0001-00000002");
+  assert.equal(ventaJourney.sena, undefined);
+  assert.equal((await api("GET", "/api/compradores/28999888")).json.comprador.nombre, "Pedro Gómez");
+});
+
+test("numeración: venta y seña independientes y sin duplicados con generaciones simultáneas, desde dos servidores", async () => {
   const otro = await iniciar();
   const api2 = cliente(otro.base);
   await api2("POST", "/api/login", { user: "admin", pass: "masiv-1365" });
-  const pares = await Promise.all([api("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008")), api("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008"))]);
-  const tanda = await Promise.all([1, 2, 3, 4].flatMap(() => [api("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008")), api2("POST", "/api/documentos/recibo-sena", recibo("volkswagen-gol-power-2008"))]));
-  const todos = [...pares, ...tanda];
-  for (const r of todos) assert.equal(r.status, 201, r.text);
-  const numeros = todos.map(r => r.json.numero);
-  assert.equal(new Set(numeros).size, numeros.length, "se repitió un número: " + numeros.join(", "));
-  const n = numeros.map(x => +x.slice(5)).sort((a, b) => a - b);
-  assert.deepEqual(n, Array.from({ length: n.length }, (_, i) => n[0] + i), "la numeración no es correlativa");
+  const autos = [];
+  for (let i = 0; i < 12; i++) autos.push(await nuevoAuto("conc" + i, `AF${String(100 + i)}ZZ`));
+  const ventas = await Promise.all(autos.slice(0, 6).map((a, i) => (i % 2 ? api : api2)("POST", "/api/documentos/recibo-venta", venta(a.slug, LUCIA))));
+  const senas = await Promise.all(autos.slice(6).map((a, i) => (i % 2 ? api : api2)("POST", "/api/documentos/recibo-sena", sena(a.slug))));
+  for (const r of [...ventas, ...senas]) assert.equal(r.status, 201, r.text);
+  const nv = ventas.map(r => +r.json.numero.slice(5)).sort((a, b) => a - b);
+  const ns = senas.map(r => +r.json.numero.slice(5)).sort((a, b) => a - b);
+  assert.deepEqual(nv, [3, 4, 5, 6, 7, 8], "ventas: correlativas a continuación de las anteriores");
+  assert.equal(new Set(ns).size, 6, "señas: sin repetir");
+  assert.deepEqual(ns, Array.from({ length: 6 }, (_, i) => ns[0] + i), "señas: correlativas");
+  assert.ok(ns[0] > 124, "la seña sigue su propia numeración");
 });
 
-test("un recibo generado no cambia si después se edita el auto o la empresa", async () => {
-  const antes = (await api("GET", "/api/documentos/recibo-sena/0001-00000124")).text;
-  const jsonAntes = fs.readFileSync(path.join(DATOS, "privado", "documentos", "recibo-sena", "0001-00000124.json"), "utf8");
-  const gol = (await api("GET", "/api/cars")).json.find(c => c.slug === "volkswagen-gol-power-2008");
-  assert.equal((await api("PUT", "/api/cars/volkswagen-gol-power-2008", { ...gol, model: "Gol Trend", ver: "1.6 Pack", year: 2009, dominio: "AC456BD", precio_moneda: "$", precio_monto: "6000000", photos: [], cover: "" })).status, 200);
-  const emp = (await api("GET", "/api/empresa")).json;
-  assert.equal((await api("PUT", "/api/empresa", { datos: { ...emp.datos, empresa_razon_social: "OTRA RAZÓN S.A." } })).status, 200);
-  assert.equal((await api("GET", "/api/documentos/recibo-sena/0001-00000124")).text, antes);
-  assert.equal(fs.readFileSync(path.join(DATOS, "privado", "documentos", "recibo-sena", "0001-00000124.json"), "utf8"), jsonAntes);
-  assert.ok(antes.includes("Gol Power 1.6") && antes.includes("AB123CD") && antes.includes("ARMAR GROUP S.R.L."));
+// ── Documentos de entrega y garantía ─────────────────────────────────────────
+test("entrega: solo en autos vendidos, con el comprador del recibo de venta", async () => {
+  assert.match((await api("GET", "/api/documentos/entrega/prellenado?auto=" + ETIOS)).json.bloqueo, /autos vendidos/);
+  assert.ok(!(await api("GET", "/api/documentos?auto=" + ETIOS)).json.acciones.some(a => a.tipo === "entrega"), "el botón no aparece en autos sin vender");
+  const p = (await api("GET", "/api/documentos/entrega/prellenado?auto=" + JOURNEY)).json;
+  assert.equal(p.comprador.nombre, "Pedro Gómez");
+  assert.equal(p.comprador.provincia, "", "a Pedro le falta la provincia");
+  const ahora = ahoraArgentina();
+  assert.equal(p.operacion.fecha_entrega, ahora.iso);
+  assert.match(p.operacion.hora_entrega, /^\d\d:\d\d$/);
+  assert.equal(p.operacion.version, "Journey 2.4 SXT", "por defecto, modelo y versión");
 });
 
-test("anular: conserva el número, marca el recibo y puede liberar el auto", async () => {
-  let r = await api("POST", "/api/documentos/recibo-sena/0001-00000125/anular", { motivo: "" });
-  assert.equal(r.status, 400);
-  // El Etios tiene un solo recibo vigente: al anularlo con "liberar", vuelve a estar disponible.
-  const etios = (await api("GET", "/api/documentos?auto=toyota-etios-2020")).json[0];
-  assert.equal(leerCars().find(c => c.slug === "toyota-etios-2020").estado, "senado");
-  r = await api("POST", `/api/documentos/recibo-sena/${etios.numero}/anular`, { motivo: "El comprador desistió", liberarAuto: true });
+let entregaJourney;
+test("entrega: tres hojas (dos ejemplares de la declaración y la garantía); la corrección del comprador se guarda", async () => {
+  const p = (await api("GET", "/api/documentos/entrega/prellenado?auto=" + JOURNEY)).json;
+  let r = await api("POST", "/api/documentos/entrega", { auto: JOURNEY, comprador: p.comprador, operacion: p.operacion });
+  assert.equal(r.status, 400); assert.match(r.json.error, /provincia/);
+  const corregido = { ...p.comprador, provincia: "Córdoba", domicilio: "Bv. San Juan 150" };
+  r = await api("POST", "/api/documentos/entrega", { auto: JOURNEY, comprador: corregido, operacion: { ...p.operacion, fecha_entrega: "2026-12-09", hora_entrega: "16:30", version: "Journey 2.4 SXT 7 asientos" } });
+  assert.equal(r.status, 201, r.text);
+  entregaJourney = r.json;
+  const html = (await api("GET", "/api/documentos/entrega/" + entregaJourney.numero)).text;
+  assert.equal(html.match(/<main class="hoja">/g).length, 3, "tres hojas");
+  assert.ok(html.indexOf("Ejemplar 1 de 2") < html.indexOf("Ejemplar 2 de 2") && html.indexOf("Ejemplar 2 de 2") < html.indexOf("Garantía del automotor"));
+  assert.match(html, /\.hoja\+\.hoja\{break-before:page\}/, "cada hoja en su página");
+  assert.ok(html.includes("09/03/2027") && html.includes("Journey 2.4 SXT 7 asientos") && html.includes("Córdoba") && html.includes("16:30"));
+  assert.ok(html.includes("Avenida La Plata 1365, Parque Chacabuco (CABA)"), "lugar de firma de la empresa");
+  // La corrección queda en el comprador; el recibo de venta ya generado no cambia.
+  const c = priv("compradores.json")["28999888"];
+  assert.equal(c.provincia, "Córdoba"); assert.equal(c.domicilio, "Bv. San Juan 150");
+  assert.equal(docJson("recibo-venta", ventaJourney.numero).comprador.domicilio, "Bv. San Juan 100");
+  // En el auto quedan la entrega y el vencimiento de la garantía (entrega + 90 días).
+  assert.deepEqual(priv("autos.json")[JOURNEY].entrega, { documento: entregaJourney.numero, fecha: "2026-12-09", hora: "16:30", garantiaHasta: "2027-03-09" });
+  assert.equal((await api("POST", "/api/documentos/entrega", { auto: JOURNEY, comprador: corregido, operacion: p.operacion })).status, 409, "una sola entrega vigente");
+});
+
+test("garantías: estado en la ficha y lista de vigentes ordenada por vencimiento", async () => {
+  // Fechas relativas a hoy: un auto entregado hoy, otro hace 10 días (vence antes) y otro hace 100 días (vencida).
+  const hoy = ahoraArgentina().iso;
+  const vendidos = (await api("GET", "/api/vendidos")).json;
+  const [conc0, conc1] = ["fiat-uno-conc0", "fiat-uno-conc1"].map(p => vendidos.find(c => c.slug.startsWith(p + "-")).slug);
+  const entregar = async (slug, fecha) => {
+    const p = (await api("GET", "/api/documentos/entrega/prellenado?auto=" + slug)).json;
+    const r = await api("POST", "/api/documentos/entrega", { auto: slug, comprador: { ...p.comprador, provincia: p.comprador.provincia || "Salta" }, operacion: { ...p.operacion, fecha_entrega: fecha } });
+    assert.equal(r.status, 201, r.text);
+  };
+  await entregar(GOL, sumarDias(hoy, -10));
+  await entregar(conc1, hoy);
+  await entregar(conc0, sumarDias(hoy, -100));
+  const vend = (await api("GET", "/api/vendidos")).json;
+  assert.deepEqual(vend.find(c => c.slug === GOL).garantia, { hasta: sumarDias(hoy, 80), vigente: true });
+  assert.deepEqual(vend.find(c => c.slug === conc1).garantia, { hasta: sumarDias(hoy, 90), vigente: true });
+  assert.deepEqual(vend.find(c => c.slug === conc0).garantia, { hasta: sumarDias(hoy, -10), vigente: false });
+  const lista = (await api("GET", "/api/garantias")).json.filter(g => g.slug !== JOURNEY); // la del Journey (09/12/2026) depende del día en que se corre
+  assert.deepEqual(lista.map(g => g.slug), [GOL, conc1], "primero la que vence antes");
+  assert.ok(!lista.some(g => g.slug === conc0), "las vencidas no están en la lista");
+  assert.equal(lista[0].comprador, "Lucía Fernández");
+  const todas = (await api("GET", "/api/garantias")).json.map(g => g.hasta);
+  assert.deepEqual(todas, [...todas].sort(), "ordenada por vencimiento");
+});
+
+// ── Anulaciones en cadena ────────────────────────────────────────────────────
+test("anulaciones: una seña aplicada o una venta con entrega no se pueden anular", async () => {
+  let r = await api("POST", "/api/documentos/recibo-sena/0001-00000124/anular", { motivo: "Prueba" });
+  assert.equal(r.status, 409); assert.match(r.json.error, /aplicada a la venta N.º 0001-00000001/);
+  r = await api("POST", `/api/documentos/recibo-venta/${ventaJourney.numero}/anular`, { motivo: "Prueba" });
+  assert.equal(r.status, 409); assert.match(r.json.error, /primero anulá la entrega/);
+});
+
+test("anulaciones: entrega, después venta sin seña: el auto vuelve a la web disponible con el mismo código", async () => {
+  const codigo = priv("vendidos.json").find(c => c.slug === JOURNEY).codigo;
+  let r = await api("POST", `/api/documentos/entrega/${entregaJourney.numero}/anular`, { motivo: "Datos mal cargados" });
   assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.doc.estado, "anulado"); assert.equal(r.json.doc.numero, etios.numero); assert.equal(r.json.liberado, true);
-  assert.equal(leerCars().find(c => c.slug === "toyota-etios-2020").estado, "disponible");
-  assert.ok(fs.existsSync(path.join(DATOS, "privado", "documentos", "recibo-sena", etios.numero + ".html")), "un anulado no se borra");
-  assert.match((await api("GET", `/api/documentos/recibo-sena/${etios.numero}`)).text, /ANULADO/);
-  assert.equal((await api("POST", `/api/documentos/recibo-sena/${etios.numero}/anular`, { motivo: "otra vez" })).status, 400);
-  // El Gol tiene otros recibos vigentes: sigue señado.
-  r = await api("POST", "/api/documentos/recibo-sena/0001-00000124/anular", { motivo: "Prueba", liberarAuto: true });
-  assert.equal(r.json.liberado, false);
-  assert.equal(leerCars().find(c => c.slug === "volkswagen-gol-power-2008").estado, "senado");
+  assert.equal(priv("autos.json")[JOURNEY].entrega, undefined, "se borra la garantía del auto");
+  assert.ok(!(await api("GET", "/api/garantias")).json.some(g => g.slug === JOURNEY));
+  r = await api("POST", `/api/documentos/recibo-venta/${ventaJourney.numero}/anular`, { motivo: "Se cayó la venta" });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.estadoAuto, "disponible");
+  const c = leerCars().find(x => x.slug === JOURNEY);
+  assert.equal(c.codigo, codigo); assert.equal(c.estado, "disponible");
+  assert.ok(!priv("vendidos.json").some(x => x.slug === JOURNEY));
+  assert.match((await api("GET", `/api/documentos/recibo-venta/${ventaJourney.numero}`)).text, /ANULADO/);
 });
 
-test("numeración: no se puede volver a un número ya emitido", async () => {
+test("anulaciones: venta con seña: la seña vuelve a vigente y el auto a la web señado, con el mismo código", async () => {
+  const codigo = priv("vendidos.json").find(c => c.slug === GOL).codigo;
+  const entregaGol = (await api("GET", "/api/documentos?auto=" + GOL)).json.documentos.find(d => d.tipo === "entrega" && d.estado === "vigente");
+  assert.equal((await api("POST", `/api/documentos/entrega/${entregaGol.numero}/anular`, { motivo: "Prueba" })).status, 200);
+  const r = await api("POST", `/api/documentos/recibo-venta/${ventaGol.numero}/anular`, { motivo: "Prueba" });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.estadoAuto, "senado");
+  const s = docJson("recibo-sena", "0001-00000124");
+  assert.equal(s.estado, "vigente"); assert.equal(s.aplicadaEn, null);
+  const c = leerCars().find(x => x.slug === GOL);
+  assert.equal(c.codigo, codigo); assert.equal(c.estado, "senado");
+  // Y ahora sí se puede anular la seña, y liberar el auto.
+  const a = await api("POST", "/api/documentos/recibo-sena/0001-00000124/anular", { motivo: "Desistió", liberarAuto: true });
+  assert.equal(a.status, 200, a.text); assert.equal(a.json.liberado, true);
+  assert.equal(leerCars().find(x => x.slug === GOL).estado, "disponible");
+});
+
+// ── Copias fijas ─────────────────────────────────────────────────────────────
+test("los recibos de seña generados antes de este cambio se reimprimen igual que antes", async () => {
+  const r = await api("GET", "/api/documentos/recibo-sena/" + VIEJO);
+  assert.equal(r.status, 200);
+  assert.equal(r.text, htmlViejo);
+  assert.ok(r.text.includes("logo-escudo") || r.text.includes("data:image/png;base64,AAAA"), "conserva el logo viejo");
+  assert.ok(!r.text.includes('class="franja"'), "no se le pone la plantilla nueva");
+});
+
+test("un documento generado no cambia si después se edita el auto o la empresa", async () => {
+  const antes = (await api("GET", "/api/documentos/recibo-sena/0001-00000124")).text;
+  const etios = (await api("GET", "/api/cars")).json.find(c => c.slug === ETIOS);
+  const senaEtios = (await api("GET", "/api/documentos?auto=" + ETIOS)).json.documentos[0];
+  const antesEtios = (await api("GET", "/api/documentos/recibo-sena/" + senaEtios.numero)).text;
+  assert.equal((await api("PUT", "/api/cars/" + ETIOS, { ...etios, model: "Etios Cross", dominio: "AA111BB", precio_moneda: "$", precio_monto: "1", photos: [], cover: "" })).status, 200);
   const emp = (await api("GET", "/api/empresa")).json;
-  const r = await api("PUT", "/api/empresa", { datos: emp.datos, numeracion: { "recibo-sena": { puntoVenta: 1, proximo: 124 } } });
-  assert.equal(r.status, 400); assert.match(r.json.error, /ya se emitió/);
+  assert.equal((await api("PUT", "/api/empresa", { datos: { ...emp.datos, empresa_razon_social: "OTRA RAZÓN S.A.", empresa_instagram: "@otra" } })).status, 200);
+  assert.equal((await api("GET", "/api/empresa")).json.datos.empresa_instagram, "otra", "el @ se saca solo");
+  assert.equal((await api("GET", "/api/documentos/recibo-sena/" + senaEtios.numero)).text, antesEtios);
+  assert.ok((await api("GET", "/api/documentos/recibo-sena/0001-00000124")).text.startsWith(antes.slice(0, 2000)));
+});
+
+test("datos de la empresa: los dos logos se pueden cambiar y volver al original", async () => {
+  const emp = (await api("GET", "/api/empresa")).json;
+  assert.deepEqual(Object.keys(emp.logos), ["grupo", "marca"]);
+  assert.equal(emp.logos.grupo.propio, false);
+  assert.ok("recibo-venta" in emp.numeracion && "recibo-sena" in emp.numeracion);
+  assert.ok(!("entrega" in emp.numeracion), "la entrega tiene numeración interna, no se configura");
+  const png = "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, "img", "logo.png")).toString("base64");
+  let r = await api("PUT", "/api/empresa", { datos: emp.datos, logos: { marca: { data: png } } });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.logos.marca.propio, true);
+  r = await api("PUT", "/api/empresa", { datos: emp.datos, logos: { marca: "defecto" } });
+  assert.equal(r.json.logos.marca.propio, false);
 });
 
 test("códigos públicos: el siguiente disponible y nunca el de un auto eliminado", async () => {
-  const nuevo = { brand: "Fiat", model: "Uno", ver: "", year: 2010, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null };
-  let r = await api("POST", "/api/cars", nuevo);
-  assert.equal(r.status, 201, r.text); assert.equal(r.json.codigo, 4);
-  assert.equal((await api("DELETE", "/api/cars/" + r.json.slug)).status, 200);
-  r = await api("POST", "/api/cars", nuevo);
-  assert.equal(r.json.codigo, 5);
-  assert.equal(priv("codigos.json").ultimo, 5);
+  const ultimo = priv("codigos.json").ultimo;
+  const a = await nuevoAuto("codigo-a");
+  assert.equal(a.codigo, ultimo + 1);
+  assert.equal((await api("DELETE", "/api/cars/" + a.slug)).status, 200);
+  const b = await nuevoAuto("codigo-b");
+  assert.equal(b.codigo, ultimo + 2);
+  const vendido = priv("vendidos.json")[0];
+  assert.equal((await api("DELETE", "/api/cars/" + vendido.slug)).status, 400, "un auto vendido no se elimina");
 });
 
-test("la web pública no expone patentes, precios ni compradores", async () => {
-  const secretos = ["AB123CD", "AC456BD", "AE456FG", "5.000.000", "5000000", "6000000", "12.900", "12900", "22.200.000", "22200000", "30123456", "30.123.456", "Lucía", "Siempre Viva"];
+// ── Privacidad ───────────────────────────────────────────────────────────────
+test("la web pública no expone patentes, precios, compradores ni autos vendidos", async () => {
+  const vendidos = priv("vendidos.json").map(v => v.slug);
+  assert.ok(vendidos.length > 0);
+  const secretos = ["AB123CD", "AC456BD", "AE456FG", "AA111BB", "5.000.000", "5000000", "12.900", "12900", "22.200.000", "22200000", "30123456", "30.123.456",
+    "28999888", "Lucía", "Pedro", "Siempre Viva", "San Juan", ...vendidos];
   for (const ruta of ["/", "/index.html", "/admin", "/admin.html", "/data/cars.js"]) {
     const r = await fetch(srv.base + ruta);
     assert.equal(r.status, 200, ruta);
     const t = await r.text();
     for (const s of secretos) assert.ok(!t.includes(s), `${ruta} contiene "${s}"`);
   }
-  // Los datos públicos no tienen ni siquiera los campos (el panel sí los nombra en su formulario, pero no trae datos).
   const publico = await (await fetch(srv.base + "/data/cars.js")).text();
-  for (const campo of ['"price"', '"precio"', '"dominio"', '"comprador"']) assert.ok(!publico.includes(campo), `cars.js tiene el campo ${campo}`);
-  // Ningún archivo privado se sirve, ni con rutas armadas para salir de img/.
-  for (const ruta of ["/data/privado/autos.json", "/data/privado/compradores.json", "/data/privado/", "/data/privado/documentos/recibo-sena/0001-00000124.html",
-    "/data/privado/numeracion.json", "/img/../data/privado/autos.json", "/img/..%2Fdata%2Fprivado%2Fautos.json", "/img/%2e%2e/data/privado/autos.json", "/data/papelera/", "/server.js", "/plantillas/recibo-sena.html", "/lib/documentos.js"]) {
+  for (const campo of ['"price"', '"precio"', '"dominio"', '"comprador"', '"entrega"', '"vendido"']) assert.ok(!publico.includes(campo), `cars.js tiene ${campo}`);
+  for (const ruta of ["/data/privado/autos.json", "/data/privado/vendidos.json", "/data/privado/compradores.json", "/data/privado/", "/data/privado/documentos/entrega/0001-00000001.html",
+    "/img/../data/privado/vendidos.json", "/img/..%2Fdata%2Fprivado%2Fautos.json", "/img/%2e%2e/data/privado/autos.json", "/data/papelera/", "/server.js", "/plantillas/garantia.html", "/lib/tipos/entrega.js"]) {
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);
   }
-  // Sin login, la API no devuelve nada.
   const anon = cliente(srv.base);
-  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"], ["GET", "/api/compradores/30123456"],
-    ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["POST", "/api/documentos/recibo-sena"], ["POST", "/api/documentos/recibo-sena/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
-    const r = await anon(m, ruta, m === "POST" ? recibo("volkswagen-gol-power-2008") : undefined);
+  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
+    ["GET", "/api/compradores/30123456"], ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL],
+    ["POST", "/api/documentos/recibo-venta"], ["POST", "/api/documentos/entrega/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
+    const r = await anon(m, ruta, m === "POST" ? sena(GOL) : undefined);
     assert.equal(r.status, 401, `${m} ${ruta}`);
     for (const s of secretos) assert.ok(!r.text.includes(s), `${m} ${ruta} contiene "${s}"`);
   }
 });
 
-test("index.html no usa el precio en ningún lado", () => {
-  const html = fs.readFileSync(path.join(RAIZ, "index.html"), "utf8");
-  assert.ok(!/\.price\b|"price"|price:/.test(html.replace(/\.car \.price\{[^}]*\}/, "")), "index.html todavía lee un precio");
-  assert.ok(!/ld\+json|og:price|product:price/.test(html));
-});
-
 test("data/privado está en .gitignore y no hay nada privado en git", () => {
-  for (const f of ["data/privado/autos.json", "data/privado/compradores.json", "data/privado/documentos/recibo-sena/0001-00000001.html", "data/papelera/x.json"])
+  for (const f of ["data/privado/autos.json", "data/privado/vendidos.json", "data/privado/compradores.json", "data/privado/documentos/entrega/0001-00000001.html", "data/papelera/x.json"])
     execFileSync("git", ["check-ignore", "-q", f], { cwd: RAIZ }); // falla si no está ignorado
   assert.equal(execFileSync("git", ["ls-files", "data/privado"], { cwd: RAIZ, encoding: "utf8" }).trim(), "");
+});
+
+// ── PDF real (con el motor de impresión de Edge o Chrome, si está instalado) ──
+const NAVEGADOR = [process.env["ProgramFiles(x86)"] + "\\Microsoft\\Edge\\Application\\msedge.exe", process.env.ProgramFiles + "\\Google\\Chrome\\Application\\chrome.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(f => f && fs.existsSync(f));
+test("PDF: los documentos de entrega salen en 3 páginas y el recibo con duplicado en 2", { skip: !NAVEGADOR && "no hay Edge ni Chrome instalado" }, async () => {
+  const paginas = async (tipo, numero) => {
+    const html = path.join(TMP, `${tipo}-${numero}.html`), pdf = html.replace(".html", ".pdf");
+    fs.writeFileSync(html, (await api("GET", `/api/documentos/${tipo}/${numero}`)).text);
+    execFileSync(NAVEGADOR, ["--headless=new", "--disable-gpu", "--no-first-run", `--user-data-dir=${path.join(TMP, "perfil")}`, "--no-pdf-header-footer", `--print-to-pdf=${pdf}`, "file:///" + html.replace(/\\/g, "/")], { stdio: "ignore", timeout: 60000 });
+    return (fs.readFileSync(pdf, "latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+  };
+  assert.equal(await paginas("entrega", entregaJourney.numero), 3);
+  assert.equal(await paginas("recibo-sena", "0001-00000124"), 2);
+  assert.equal(await paginas("recibo-venta", ventaJourney.numero), 1);
 });

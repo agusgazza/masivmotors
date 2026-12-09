@@ -35,11 +35,12 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 
 | Archivo | Contenido |
 | --- | --- |
-| `autos.json` | Patente y precio de referencia de cada auto. |
-| `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad). |
-| `documentos/recibo-sena/` | Cada recibo generado: sus datos y el HTML completo, para reimprimirlo idéntico. |
-| `empresa.json`, `logo-empresa.*` | Datos de la empresa y logo propio, si se cargó. |
-| `numeracion.json`, `codigos.json` | Último número de recibo y último código público de auto usados. |
+| `autos.json` | Patente, precio de referencia y entrega (fecha y vencimiento de la garantía) de cada auto. |
+| `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
+| `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
+| `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
+| `empresa.json`, `logo-grupo.*`, `logo-marca.*` | Datos de la empresa y los logos propios, si se cargaron. |
+| `numeracion.json`, `codigos.json` | Último número usado de cada documento y último código público de auto. |
 | `respaldo/` | Copia de `data/cars.js` de antes de sacarle los precios. |
 
 Esa carpeta está en `.gitignore`: **no se sube a GitHub**, así que tampoco llega a la copia de otra persona que clone el repo.
@@ -56,23 +57,32 @@ El número de WhatsApp está al principio del script de `index.html` (`const WHA
 
 Cada auto tiene un código público que se asigna solo al crearlo. Nunca se reutiliza el de un auto eliminado.
 
-## Recibos de seña
+## Documentos: seña, venta y entrega
 
-1. En el panel, abrí el auto y tocá **Generar recibo de seña**.
-2. Completá el comprador (con el DNI se completan solos los datos de un comprador ya cargado) y la operación: moneda, precio pactado, seña, fecha de transferencia y observaciones. Si el auto no tiene patente, se pide ahí y queda guardada.
-3. La vista previa muestra el recibo real. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo.
-4. **Generar PDF** asigna el número, guarda una copia fija, pasa el auto a "Señado" (en la web, "Reservado") y abre la impresión: "Guardar como PDF" o imprimir.
-5. En la ficha del auto quedan sus recibos, para volver a imprimirlos o anularlos. Un recibo anulado conserva su número y sale con la marca "ANULADO".
+Todos se generan desde la ficha del auto, con vista previa. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo. Al generar se asigna el número, se guarda una copia fija (que no cambia aunque después se edite el auto o la empresa) y se abre la impresión: "Guardar como PDF" o imprimir.
 
-Los datos de la empresa, el logo y el próximo número de recibo se cargan en **Datos de la empresa**.
+1. **Recibo de seña.** Se carga el comprador (con el DNI se completan solos los datos de uno ya cargado) y la operación. Si el auto no tiene patente, se pide ahí y queda guardada. El auto pasa a "Señado" (en la web, "Reservado"). Hay una sola seña vigente por auto: para hacer otra, primero se anula la anterior.
+2. **Recibo de venta.** Si el auto tiene seña vigente, trae el comprador y la moneda de la seña y muestra el saldo pendiente; el monto lo completás vos. Al generarlo, la seña queda "aplicada" y el auto pasa a "Vendido": sale de la web y aparece en la pestaña **Vendidos**.
+3. **Documentos de entrega** (solo autos vendidos). Un documento de tres hojas: la declaración de indemnidad dos veces (ejemplar 1 y 2 de 2) y la garantía. Trae el comprador del recibo de venta; si corregís algo, se guarda en el comprador. Queda registrada la entrega y la garantía de 90 días corridos.
 
-### Sumar otro documento (recibo de venta, indemnidad, garantía...)
+La pestaña **Garantías vigentes** muestra las garantías que todavía valen, primero la que vence antes. En la ficha de cada auto vendido se ve si la garantía está vigente o vencida.
 
-1. Copiá `lib/tipos/recibo-sena.js` como `lib/tipos/<nombre>.js` y cambiá sus campos, sus reglas y cómo se completa la plantilla.
+**Anular** no borra nada: el documento conserva su número y sale con la marca "ANULADO". Se anula en orden inverso:
+- la entrega: se borra la garantía del auto;
+- la venta (si no tiene entrega vigente): la seña vuelve a vigente y el auto vuelve a la web, señado o disponible, con su mismo código;
+- la seña (si no está aplicada a una venta): se puede volver a poner el auto como disponible.
+
+Cada documento tiene su numeración propia (la entrega, una interna que no se imprime). Los datos de la empresa, los dos logos y el próximo número de cada documento se cargan en **Datos de la empresa**.
+
+### Sumar otro documento
+
+1. Copiá uno de `lib/tipos/` (por ejemplo `recibo-venta.js`) como `lib/tipos/<nombre>.js` y cambiá sus campos, sus hojas, cómo se completa la plantilla y sus reglas (cuándo se puede generar, qué pasa al generarlo y al anularlo).
 2. Poné la plantilla en `plantillas/<nombre>.html`, con campos `{{asi}}`.
 3. Agregalo a la lista `TIPOS` de `lib/documentos.js`.
 
-El comprador, el vehículo, la empresa, la fecha, la numeración propia de cada documento, la copia fija y la anulación ya funcionan para cualquier documento nuevo. El panel arma el formulario solo, con los campos que definas.
+El comprador, el vehículo, la empresa, la fecha, la numeración, la copia fija, la anulación y la vista previa ya funcionan para cualquier documento nuevo. El panel arma el formulario solo, con los campos que definas.
+
+Las plantillas originales y los logos en alta calidad están en `docs/documentos/`. En `plantillas/` van las mismas plantillas sin cambios y los logos achicados a resolución de impresión, para que los documentos pesen menos.
 
 ## Pruebas
 

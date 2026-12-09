@@ -467,7 +467,7 @@ const WHATSAPP = "5491139195883";
 const $ = (s, r=document) => r.querySelector(s);
 const km = n => n.toLocaleString("es-AR") + " km";
 const pad = n => String(n).padStart(2, "0");
-const CARS = (window.MASIV_CARS || []).filter(c => !c.hidden);
+const CARS = (window.MASIV_CARS || []).filter(c => !c.hidden && c.estado !== "vendido"); // los vendidos ya no están en cars.js; esto es por las dudas
 const reservado = c => c.estado === "senado";
 // "Volkswagen Suran 1.6 Comfortline 2011": identifica el auto en los mensajes de WhatsApp, junto con su código.
 const nombreAuto = c => [c.brand, c.model, c.ver, c.year].filter(Boolean).join(" ").replace(/\s+/g, " ");

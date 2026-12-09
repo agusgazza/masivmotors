@@ -98,6 +98,23 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .marco .vacio{position:absolute;inset:0;display:grid;place-items:center;color:#6a6458;font-size:.95rem;padding:20px;text-align:center}
 .estado-previa{margin:10px 0 0;font-size:.9rem}
 
+/* secciones */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:-12px 0 28px;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-size:.86rem;font-weight:600;color:var(--mute);background:none;border:0;border-bottom:2px solid transparent;padding:.6em .9em;cursor:pointer}
+.tabs button:hover{color:var(--paper)}
+.tabs button[aria-current="true"]{color:var(--paper);border-bottom-color:var(--amber)}
+.tabla{width:100%;border-collapse:collapse;margin-top:20px;font-size:.92rem}
+.tabla th{text-align:left;font-weight:600;color:var(--mute);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tabla td{padding:10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tabla tr[data-auto]{cursor:pointer}
+.tabla tr[data-auto]:hover td{background:var(--panel)}
+.avisos{margin:0 0 14px;padding:10px 14px;border-left:3px solid var(--amber);background:#16130b;font-size:.9rem}
+.avisos p{margin:0}
+.bloqueos{margin:8px 0 0;font-size:.85rem;color:var(--mute)}
+.garantia{display:inline-block;margin-top:6px;font-size:.85rem;padding:.2em .6em;border:1px solid var(--line)}
+.garantia.vigente{color:var(--ok);border-color:#1f4d38}
+.garantia.vencida{color:#ff6b65;border-color:#5a2320}
+
 /* empresa */
 .logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .logo-box img{width:110px;height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);padding:6px}
@@ -123,8 +140,26 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 <div class="wrap" id="v-app" hidden>
   <div class="top">
     <img src="img/logo.png" alt="Masiv Motors">
-    <div class="row"><button class="btn ghost sm" id="go-empresa" type="button">Datos de la empresa</button><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
+    <div class="row"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
   </div>
+  <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-ir="v-list">Publicaciones</button>
+    <button type="button" data-ir="v-vendidos">Vendidos</button>
+    <button type="button" data-ir="v-garantias">Garantías vigentes</button>
+    <button type="button" data-ir="v-empresa">Datos de la empresa</button>
+  </nav>
+
+  <!-- ── Autos vendidos ── -->
+  <section id="v-vendidos" data-vista hidden>
+    <h1>Vendidos</h1><p class="hint">No se muestran en la web. Abrí uno para ver sus documentos o generar los de entrega.</p>
+    <div class="list" id="vend-list"></div>
+  </section>
+
+  <!-- ── Garantías vigentes ── -->
+  <section id="v-garantias" data-vista hidden>
+    <h1>Garantías vigentes</h1><p class="hint">90 días corridos desde la entrega. Primero, la que vence antes.</p>
+    <div id="gar-list"></div>
+  </section>
 
   <!-- ── Lista de publicaciones ── -->
   <section id="v-list" data-vista>
@@ -135,7 +170,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Ficha del auto ── -->
   <div id="v-edit" data-vista hidden>
     <form id="e-form">
-      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p><span class="garantia" id="e-garantia" hidden></span></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
       <div class="form">
         <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
         <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
@@ -175,7 +210,8 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     </form>
 
     <section class="docs" id="e-docs" hidden>
-      <div class="row" style="justify-content:space-between"><div><h2>Documentos</h2><p class="hint">Recibos generados para este auto. Se generan con los datos guardados: si cambiaste algo arriba, guardá primero.</p></div><div class="row" id="e-doc-btns"></div></div>
+      <div class="row" style="justify-content:space-between"><div><h2>Documentos</h2><p class="hint">Se generan con los datos guardados del auto: si cambiaste algo arriba, guardá primero.</p></div><div class="row" id="e-doc-btns"></div></div>
+      <div class="bloqueos" id="e-doc-bloqueos"></div>
       <div id="e-doc-list"></div>
     </section>
   </div>
@@ -185,16 +221,17 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <div class="row" style="justify-content:space-between"><div><h1 id="d-title"></h1><p class="hint" id="d-sub"></p></div><button class="btn ghost sm" type="button" id="d-back">← Volver al auto</button></div>
     <div class="docgrid">
       <form id="d-form" novalidate autocomplete="off">
+        <div class="avisos" id="d-avisos" hidden></div>
         <fieldset><legend>Vehículo</legend>
           <dl class="ficha" id="d-auto"></dl>
           <label id="d-dom-wrap" hidden><b>Patente</b><input id="d-dominio" maxlength="10" placeholder="AA000AA o AAA000" spellcheck="false"><span class="hint">Este auto no tiene la patente cargada: se guarda en el auto al generar.</span></label>
         </fieldset>
         <fieldset><legend>Comprador</legend><div id="d-comprador" style="display:grid;gap:14px"></div><p class="hint" id="d-comp-hint" hidden></p></fieldset>
         <fieldset><legend>Operación</legend><div id="d-operacion" style="display:grid;gap:14px"></div><p class="saldo" id="d-saldo"></p></fieldset>
-        <label class="check"><input type="checkbox" id="d-dup"> Imprimir también el duplicado (segunda página)</label>
+        <label class="check" id="d-dup-wrap"><input type="checkbox" id="d-dup"> Imprimir también el duplicado (segunda página)</label>
         <ul class="err" id="d-err"></ul>
         <div class="row"><button class="btn" id="d-generar" disabled>Generar PDF</button><button class="btn ghost" type="button" id="d-cancel">Cancelar</button></div>
-        <p class="hint">Al generar se asigna el número, se guarda una copia fija del recibo, el auto pasa a "Señado" y se abre la impresión ("Guardar como PDF" o imprimir).</p>
+        <p class="hint" id="d-ayuda-generar"></p>
       </form>
       <div class="previa">
         <div class="previa-head"><span>Vista previa</span><span id="d-num"></span></div>
@@ -206,14 +243,11 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 
   <!-- ── Datos de la empresa ── -->
   <form id="v-empresa" data-vista hidden>
-    <div class="row" style="justify-content:space-between"><div><h1>Datos de la empresa</h1><p class="hint">Se cargan una vez y van en todos los documentos.</p></div><button class="btn ghost sm" type="button" id="emp-back">← Volver</button></div>
+    <div><h1>Datos de la empresa</h1><p class="hint">Se cargan una vez y van en todos los documentos. Los documentos ya generados no cambian.</p></div>
     <div class="form" id="emp-campos"></div>
     <div class="form">
-      <div class="full">
-        <label><b>Logo</b></label>
-        <div class="logo-box"><img id="emp-logo" alt="Logo actual"><div class="row"><button class="btn ghost sm" type="button" id="emp-logo-cambiar">Cambiar logo</button><button class="btn ghost sm" type="button" id="emp-logo-original" hidden>Volver al logo original</button></div></div>
-        <input type="file" id="emp-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
-      </div>
+      <div class="full" id="emp-logos"></div>
+      <input type="file" id="emp-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
       <div class="full" id="emp-num"></div>
     </div>
     <p class="err" id="emp-err"></p>
@@ -248,8 +282,9 @@ const miles = n => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const soloDigitos = v => String(v || "").replace(/\D/g, "");
 const fechaCorta = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
 const precioTxt = p => p ? `${p.moneda} ${miles(p.monto)}` : "";
-let cars = [];
-let tiposDoc = null;   // {comprador: [...], tipos: [...]} del servidor
+let cars = [];       // publicaciones (en la web)
+let vendidos = [];   // autos vendidos (fuera de la web)
+let tiposDoc = null; // {comprador, provincias, tipos} del servidor
 // ed.photos: {name} for files already saved, {data} for new ones. ed.cover: one of those objects, or a file name.
 let ed = null;
 
@@ -264,13 +299,22 @@ function show(v){ $("#v-file").hidden = v !== "file"; $("#v-login").hidden = v !
 function vista(id){
   document.querySelectorAll("[data-vista]").forEach(el => el.hidden = el.id !== id);
   $("#v-app").classList.toggle("ancho", id === "v-doc");
+  const seccion = id === "v-edit" || id === "v-doc" ? (ed && ed.vendido ? "v-vendidos" : "v-list") : id;
+  document.querySelectorAll("[data-ir]").forEach(b => b.setAttribute("aria-current", b.dataset.ir === seccion));
   window.scrollTo(0, 0);
 }
-function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3200); }
+function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3600); }
 const srcOf = (slug, f) => f ? `img/${slug}/${f}` : "img/logo.png";
 async function cargarTipos(){ if (!tiposDoc) tiposDoc = await call("GET", "/api/documentos/tipos"); return tiposDoc; }
+const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCorta(g.hasta)}` : `Garantía vencida el ${fechaCorta(g.hasta)}`) : "";
 
-// ── lista ──
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-ir]"); if (!b) return;
+  const ir = {"v-list": () => loadList(), "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-empresa": abrirEmpresa}[b.dataset.ir];
+  ed = null; ir().catch(err => toast(err.message));
+});
+
+// ── publicaciones ──
 async function loadList(mostrar = true){
   cars = await call("GET", "/api/cars");
   $("#brands").innerHTML = [...new Set(cars.map(c => c.brand))].map(b => `<option>${esc(b)}`).join("");
@@ -287,7 +331,7 @@ async function loadList(mostrar = true){
         <button class="btn danger sm" data-act="del" data-i="${i}">Eliminar</button>
       </div>
     </div>`).join("");
-  if (mostrar) vista("v-list");
+  if (mostrar) { ed = null; vista("v-list"); }
 }
 $("#list").addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -303,7 +347,7 @@ $("#list").addEventListener("click", async e => {
   } catch (err) { toast(err.message); }
 });
 function askDelete(c){
-  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos. Sus recibos se conservan.`;
+  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos. Sus documentos se conservan.`;
   $("#modal").hidden = false;
   $("#m-ok").onclick = async () => {
     $("#modal").hidden = true;
@@ -312,30 +356,67 @@ function askDelete(c){
 }
 $("#m-no").onclick = () => $("#modal").hidden = true;
 
+// ── vendidos y garantías ──
+async function abrirVendidos(){
+  vendidos = await call("GET", "/api/vendidos");
+  $("#vend-list").innerHTML = vendidos.length ? vendidos.map((c, i) => `
+    <div class="item">
+      <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
+      <div><h2>${esc(c.brand)} ${esc(c.model)} ${c.year}</h2>
+        <p>Código ${c.codigo}${c.dominio ? " · " + esc(c.dominio) : ""}${c.venta ? ` · Vendido a ${esc(c.venta.comprador)} el ${fechaCorta(c.venta.fecha)}` : ""}</p>
+        <p>${c.entrega ? `Entregado el ${fechaCorta(c.entrega.fecha)} · ${esc(textoGarantia(c.garantia))}` : "Falta generar los documentos de entrega"}</p></div>
+      <div class="row"><button class="btn sm" data-vend="${i}">Abrir</button></div>
+    </div>`).join("") : '<p class="hint">Todavía no hay autos vendidos.</p>';
+  ed = null; vista("v-vendidos");
+}
+$("#vend-list").addEventListener("click", e => { const b = e.target.closest("[data-vend]"); if (b) openEditor(vendidos[+b.dataset.vend]); });
+
+async function abrirGarantias(){
+  const lista = await call("GET", "/api/garantias");
+  const hoy = new Date(new Date().toLocaleString("en-US", {timeZone: "America/Argentina/Buenos_Aires"})); hoy.setHours(0, 0, 0, 0);
+  const dias = iso => Math.round((new Date(iso + "T00:00:00") - hoy) / 864e5);
+  $("#gar-list").innerHTML = lista.length ? `<table class="tabla"><thead><tr><th>Auto</th><th>Patente</th><th>Comprador</th><th>Entrega</th><th>Vence</th></tr></thead><tbody>` +
+    lista.map(g => `<tr data-auto="${esc(g.slug)}"><td>${esc(g.auto)}${g.codigo ? ` <span class="hint">(código ${g.codigo})</span>` : ""}</td><td>${esc(g.dominio)}</td><td>${esc(g.comprador)}</td>
+      <td>${fechaCorta(g.entrega)} ${esc(g.hora)}</td><td><b>${fechaCorta(g.hasta)}</b> <span class="hint">${dias(g.hasta) === 0 ? "vence hoy" : `faltan ${dias(g.hasta)} días`}</span></td></tr>`).join("") + "</tbody></table>"
+    : '<p class="hint">No hay garantías vigentes.</p>';
+  ed = null; vista("v-garantias");
+}
+$("#gar-list").addEventListener("click", e => { const r = e.target.closest("[data-auto]"); if (r) abrirAuto(r.dataset.auto).catch(err => toast(err.message)); });
+
 // ── ficha del auto ──
 function openEditor(c){
-  ed = {slug: c ? c.slug : null, photos: c ? c.photos.map(name => ({name})) : [], cover: null};
+  ed = {slug: c ? c.slug : null, vendido: !!(c && c.vendido), photos: c ? c.photos.map(name => ({name})) : [], cover: null};
   if (c) ed.cover = ed.photos.find(p => p.name === c.cover) || c.cover || null;
   $("#e-title").textContent = c ? `${c.brand} ${c.model} ${c.year}` : "Nueva publicación";
-  $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Señado" : ""}` : "El código se asigna al guardar.";
+  $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Señado" : ""}${c.vendido ? " · Vendido (no se muestra en la web)" : ""}` : "El código se asigna al guardar.";
+  const g = $("#e-garantia");
+  g.hidden = !(c && c.garantia); if (c && c.garantia) { g.textContent = textoGarantia(c.garantia); g.className = "garantia " + (c.garantia.vigente ? "vigente" : "vencida"); }
   $("#f-brand").value = c ? c.brand : ""; $("#f-model").value = c ? c.model : ""; $("#f-ver").value = c ? c.ver : "";
   $("#f-year").value = c ? c.year : ""; $("#f-km").value = c ? c.km : "";
   $("#f-cur").value = c && c.precio ? c.precio.moneda : "$"; $("#f-amount").value = c && c.precio ? miles(c.precio.monto) : "";
-  $("#f-dominio").value = c ? c.dominio : ""; $("#f-estado").value = c ? c.estado : "disponible";
+  $("#f-dominio").value = c ? c.dominio : "";
+  const est = $("#f-estado");
+  est.querySelector('option[value="vendido"]')?.remove();
+  if (ed.vendido) { est.insertAdjacentHTML("beforeend", '<option value="vendido">Vendido</option>'); est.value = "vendido"; est.disabled = true; }
+  else { est.disabled = false; est.value = c ? c.estado : "disponible"; }
   $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
   $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
   $("#f-hl").value = c ? c.hl.join("\n") : "";
   $("#f-visible").checked = c ? !c.hidden : true;
-  $("#e-del").hidden = !c; $("#e-err").textContent = "";
+  $("#f-visible").closest(".checks").hidden = ed.vendido;
+  $("#e-del").hidden = !c || ed.vendido; $("#e-err").textContent = "";
   drawPhotos();
   $("#e-docs").hidden = !c;
+  $("#e-doc-btns").innerHTML = ""; $("#e-doc-bloqueos").innerHTML = ""; $("#e-doc-list").innerHTML = "";
   if (c) cargarDocumentos(c).catch(err => $("#e-doc-list").innerHTML = `<p class="err">${esc(err.message)}</p>`);
   vista("v-edit");
 }
+// Vuelve a la ficha de un auto (esté en la web o vendido) con los datos actualizados.
 async function abrirAuto(slug){
   await loadList(false);
-  const c = cars.find(x => x.slug === slug);
-  if (c) openEditor(c); else vista("v-list");
+  vendidos = await call("GET", "/api/vendidos");
+  const c = cars.find(x => x.slug === slug) || vendidos.find(x => x.slug === slug);
+  if (c) openEditor(c); else await loadList();
 }
 function drawPhotos(){
   const coverIsExtra = typeof ed.cover === "string";
@@ -409,24 +490,29 @@ $("#e-form").addEventListener("submit", async e => {
   btn.disabled = true; btn.textContent = "Guardando…"; $("#e-err").textContent = "";
   try {
     const car = ed.slug ? await call("PUT", "/api/cars/" + ed.slug, body) : await call("POST", "/api/cars", body);
-    toast(ed.slug ? "Guardado" : `Guardado con el código ${car.codigo}`); await loadList();
+    toast(ed.slug ? "Guardado" : `Guardado con el código ${car.codigo}`);
+    if (ed.vendido) await abrirVendidos(); else await loadList();
   } catch (err) { $("#e-err").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Guardar";
 });
-$("#e-back").onclick = $("#e-cancel").onclick = () => loadList().catch(err => toast(err.message));
+const volverDeFicha = () => (ed && ed.vendido ? abrirVendidos() : loadList()).catch(err => toast(err.message));
+$("#e-back").onclick = $("#e-cancel").onclick = volverDeFicha;
 $("#e-del").onclick = () => askDelete(cars.find(c => c.slug === ed.slug));
 $("#new").onclick = () => openEditor(null);
 
 // ── documentos de un auto ──
+const ESTADO_DOC = {vigente: '<span class="tag">Vigente</span>', anulado: '<span class="tag rojo">Anulado</span>', aplicada: '<span class="tag gris">Aplicada</span>'};
 async function cargarDocumentos(c){
-  const {tipos} = await cargarTipos();
-  $("#e-doc-btns").innerHTML = tipos.map(t => `<button class="btn sm" type="button" data-nuevo-doc="${esc(t.id)}">Generar ${esc(t.nombre.toLowerCase())}</button>`).join("");
-  const docs = await call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug));
+  await cargarTipos();
+  const {documentos: docs, acciones} = await call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug));
+  $("#e-doc-btns").innerHTML = acciones.map(a => `<button class="btn sm" type="button" data-nuevo-doc="${esc(a.tipo)}" ${a.bloqueo ? "disabled" : ""}>Generar ${esc(a.nombre.toLowerCase())}</button>`).join("");
+  $("#e-doc-bloqueos").innerHTML = acciones.filter(a => a.bloqueo).map(a => `<p>${esc(a.nombre)}: ${esc(a.bloqueo)}</p>`).join("");
   $("#e-doc-list").innerHTML = docs.length ? docs.map(d => `
     <div class="doc ${d.estado === "anulado" ? "anulado" : ""}">
       <div>
-        <strong>${esc(d.nombre)} N.º ${esc(d.numero)}</strong>${d.estado === "anulado" ? '<span class="tag rojo">Anulado</span>' : '<span class="tag">Vigente</span>'}
+        <strong>${esc(d.nombre)} ${d.numeroInterno ? `<span class="hint">(N.º interno ${esc(d.numero)})</span>` : `N.º ${esc(d.numero)}`}</strong>${ESTADO_DOC[d.estado] || ""}
         <p>${fechaCorta(d.fecha)} · ${esc(d.comprador)} · ${esc(d.resumen)}</p>
+        ${d.aplicadaEn ? `<p>Aplicada al recibo de venta N.º ${esc(d.aplicadaEn.numero)}.</p>` : ""}
         ${d.anulacion ? `<p>Anulado el ${fechaCorta(d.anulacion.fecha)}: ${esc(d.anulacion.motivo)}</p>` : ""}
       </div>
       <div class="row">
@@ -435,19 +521,23 @@ async function cargarDocumentos(c){
       </div>
     </div>`).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
 }
-$("#e-doc-btns").addEventListener("click", e => { const b = e.target.closest("[data-nuevo-doc]"); if (b) abrirDocumento(b.dataset.nuevoDoc, cars.find(c => c.slug === ed.slug)).catch(err => toast(err.message)); });
+$("#e-doc-btns").addEventListener("click", e => {
+  const b = e.target.closest("[data-nuevo-doc]"); if (!b || b.disabled) return;
+  abrirDocumento(b.dataset.nuevoDoc, [...cars, ...vendidos].find(c => c.slug === ed.slug)).catch(err => toast(err.message));
+});
 $("#e-doc-list").addEventListener("click", e => {
   const b = e.target.closest("[data-anular]"); if (!b) return;
   const [tipo, numero] = b.dataset.anular.split("|"), t = tiposDoc.tipos.find(x => x.id === tipo);
-  $("#a-title").textContent = `Anular ${t ? t.nombre.toLowerCase() : "documento"} N.º ${numero}`;
+  $("#a-title").textContent = `Anular ${t ? t.nombre.toLowerCase() : "documento"}${t && t.numeroInterno ? "" : " N.º " + numero}`;
   $("#a-motivo").value = ""; $("#a-err").textContent = ""; $("#a-liberar").checked = true;
-  $("#a-liberar-wrap").hidden = !(t && t.estadoAuto);
+  $("#a-liberar-wrap").hidden = !(t && t.opcionLiberar);
   $("#modal-anular").hidden = false; $("#a-motivo").focus();
   $("#a-ok").onclick = async () => {
     try {
       const r = await call("POST", `/api/documentos/${tipo}/${numero}/anular`, {motivo: $("#a-motivo").value, liberarAuto: $("#a-liberar").checked});
       $("#modal-anular").hidden = true;
-      toast(`N.º ${numero} anulado.` + (r.liberado ? " El auto volvió a estar disponible." : ""));
+      const extra = r.liberado ? " El auto volvió a estar disponible." : r.estadoAuto ? ` El auto volvió a la web (${r.estadoAuto === "senado" ? "señado" : "disponible"}).` : "";
+      toast(`Documento anulado.${extra}`);
       await abrirAuto(ed.slug);
     } catch (err) { $("#a-err").textContent = err.message; }
   };
@@ -461,13 +551,15 @@ function campoHtml(c, grupo){
   const id = `d-${grupo}-${c.id}`, req = c.requerido ? " *" : "";
   const cnt = c.max ? `<span class="cnt" data-cnt="${id}" data-max="${c.max}" ${c.lineas ? `data-lineas="${c.lineas}"` : ""}></span>` : "";
   const ayuda = c.ayuda ? `<span class="hint">${esc(c.ayuda)}</span>` : "";
-  const extra = `<span class="hint" data-ayuda="${id}"></span>`;
+  const extra = `<span class="hint" data-ayuda="${c.id}"></span>`;
   let input;
   switch (c.tipo) {
     case "moneda": input = `<select id="${id}"><option value="$">Pesos ($)</option><option value="US$">Dólares (US$)</option></select>`; break;
     case "monto": input = `<input id="${id}" inputmode="numeric" data-monto placeholder="0">`; break;
     case "fecha": input = `<input id="${id}" type="date">`; break;
+    case "hora": input = `<input id="${id}" type="time">`; break;
     case "dni": input = `<input id="${id}" inputmode="numeric" maxlength="10" placeholder="Solo números">`; break;
+    case "provincia": input = `<select id="${id}"><option value="">Elegí la provincia</option>${tiposDoc.provincias.map(p => `<option>${esc(p)}</option>`).join("")}</select>`; break;
     case "telefono": input = `<input id="${id}" inputmode="tel" maxlength="${c.max}">`; break;
     case "texto-largo": input = `<textarea id="${id}" maxlength="${c.max}" rows="${c.lineas || 4}" style="min-height:0"></textarea>`; break;
     default: input = `<input id="${id}" maxlength="${c.max || 200}">`;
@@ -482,29 +574,40 @@ function actualizarContador(el){
   cnt.classList.toggle("lleno", !!lleno);
   cnt.textContent = (lleno ? (n >= max ? `Llegaste al máximo: ${max} caracteres` : `Máximo ${lineas} renglones`) : `${n}/${max}`) + (lineas ? ` · ${nl}/${lineas} renglones` : "");
 }
+const AYUDA_GENERAR = {
+  "recibo-sena": 'Al generar se asigna el número, se guarda una copia fija, el auto pasa a "Señado" y se abre la impresión ("Guardar como PDF" o imprimir).',
+  "recibo-venta": 'Al generar se asigna el número, se guarda una copia fija, la seña (si hay) queda aplicada, el auto pasa a "Vendido" y sale de la web, y se abre la impresión.',
+  "entrega": "Al generar se guarda una copia fija (dos ejemplares de la declaración y la garantía), queda registrada la entrega y la garantía de 90 días, y se abre la impresión.",
+};
 
 async function abrirDocumento(tipoId, car){
   const {comprador, tipos} = await cargarTipos();
   const t = tipos.find(x => x.id === tipoId);
+  const pre = await call("GET", `/api/documentos/${tipoId}/prellenado?auto=${encodeURIComponent(car.slug)}`);
+  if (pre.bloqueo) { toast(pre.bloqueo); return; }
   doc = {tipo: t, auto: car, version: 0, listo: false};
   $("#d-title").textContent = t.nombre;
   $("#d-sub").textContent = `${car.brand} ${car.model} ${car.year} · Código ${car.codigo}`;
   $("#d-auto").innerHTML = `<dt>Marca</dt><dd>${esc(car.brand)}</dd><dt>Modelo</dt><dd>${esc([car.model, car.ver].filter(Boolean).join(" "))}</dd><dt>Año</dt><dd>${car.year}</dd>` +
     (car.dominio ? `<dt>Patente</dt><dd>${esc(car.dominio)}</dd>` : "");
-  $("#d-dom-wrap").hidden = !(t.pideDominio && !car.dominio); $("#d-dominio").value = "";
-  $("#d-comprador").innerHTML = comprador.map(c => campoHtml(c, "c")).join("");
+  $("#d-dom-wrap").hidden = !pre.pideDominio; $("#d-dominio").value = "";
+  $("#d-comprador").innerHTML = comprador.map(c => campoHtml(t.compradorRequiere.includes(c.id) ? {...c, requerido: true} : c, "c")).join("");
   $("#d-operacion").innerHTML = t.campos.map(c => campoHtml(c, "o")).join("");
-  $("#d-comp-hint").hidden = true; $("#d-dup").checked = false;
-  // Ayuda: el precio de referencia del auto (el campo arranca vacío; el precio pactado lo negocian).
-  const ayudaPrecio = document.querySelector('[data-ayuda="d-o-precio_total"]');
-  if (ayudaPrecio && car.precio) ayudaPrecio.textContent = `Precio de referencia: ${precioTxt(car.precio)}`;
-  const moneda = $("#d-o-moneda"); if (moneda && car.precio) moneda.value = car.precio.moneda;
+  // Precompletado: comprador (de la seña o de la venta), moneda, fecha y hora, etc. Todo se puede corregir.
+  for (const [k, v] of Object.entries(pre.comprador || {})) { const el = $("#d-c-" + k); if (el) el.value = k === "dni" ? soloDigitos(v) : v; }
+  for (const [k, v] of Object.entries(pre.operacion || {})) { const el = $("#d-o-" + k); if (el) el.value = el.matches("[data-monto]") ? miles(+v) : v; }
+  for (const [k, v] of Object.entries(pre.ayudas || {})) { const el = document.querySelector(`#d-operacion [data-ayuda="${k}"]`); if (el) el.textContent = v; }
+  $("#d-avisos").innerHTML = (pre.avisos || []).map(a => `<p>${esc(a)}</p>`).join(""); $("#d-avisos").hidden = !(pre.avisos || []).length;
+  ultimoDniBuscado = pre.comprador ? soloDigitos(pre.comprador.dni) : "";
+  $("#d-comp-hint").hidden = true; $("#d-dup").checked = false; $("#d-dup-wrap").hidden = !t.conDuplicado;
+  $("#d-ayuda-generar").textContent = AYUDA_GENERAR[t.id] || "";
   document.querySelectorAll("#d-form [data-cnt]").forEach(c => actualizarContador($("#" + c.dataset.cnt)));
   $("#d-frame").removeAttribute("srcdoc"); $("#d-vacio").hidden = false;
   $("#d-err").innerHTML = ""; $("#d-estado").textContent = ""; $("#d-num").textContent = ""; $("#d-saldo").textContent = "";
   $("#d-generar").disabled = true;
   vista("v-doc"); ajustarMarco();
-  $("#d-c-dni").focus();
+  mostrarSaldo();
+  if (pre.comprador) pedirPrevia(); else $("#d-c-dni").focus();
 }
 
 function leerFormulario(){
@@ -517,9 +620,10 @@ function leerFormulario(){
   };
 }
 
+// Saldo de la seña, mientras se escribe.
 function mostrarSaldo(){
   const p = $("#d-o-precio_total"), s = $("#d-o-monto_sena"), m = $("#d-o-moneda"), out = $("#d-saldo");
-  if (!p || !s) return;
+  if (!p || !s) { out.textContent = ""; return; }
   const pv = +soloDigitos(p.value), sv = +soloDigitos(s.value);
   if (!pv || !sv) { out.textContent = ""; return; }
   out.innerHTML = sv >= pv ? '<span class="err">La seña tiene que ser menor que el precio pactado.</span>' : `Saldo a abonar: <b>${esc(m.value)} ${miles(pv - sv)}</b>`;
@@ -540,22 +644,22 @@ async function previa(){
   if (v !== doc.version) return;
   if (r.errores.length) {
     mostrarErrores(r.errores);
-    $("#d-estado").textContent = "Completá los datos que faltan para ver el recibo."; return;
+    $("#d-estado").textContent = "Completá los datos que faltan para ver el documento."; $("#d-estado").className = "estado-previa hint"; return;
   }
-  $("#d-num").textContent = `N.º ${r.numero} (se confirma al generar)`;
+  $("#d-num").textContent = r.numero ? `N.º ${r.numero} (se confirma al generar)` : "";
   const frame = $("#d-frame");
   await new Promise(res => { frame.onload = res; frame.srcdoc = r.html; });
   $("#d-vacio").hidden = true; ajustarMarco();
   const problemas = await medirHoja(frame);
   if (v !== doc.version) return;
-  if (problemas.length) { mostrarErrores(problemas); $("#d-estado").textContent = "Corregí lo marcado: el recibo tiene que entrar completo en una hoja."; $("#d-estado").className = "estado-previa err"; return; }
+  if (problemas.length) { mostrarErrores(problemas); $("#d-estado").textContent = "Corregí lo marcado: cada hoja tiene que entrar completa en una página."; $("#d-estado").className = "estado-previa err"; return; }
   mostrarErrores([]);
   doc.listo = true; $("#d-generar").disabled = false;
   $("#d-estado").textContent = "Listo para generar."; $("#d-estado").className = "estado-previa ok";
 }
 function mostrarErrores(lista){ $("#d-err").innerHTML = lista.map(e => `<li>${esc(e)}</li>`).join(""); }
 
-// Revisa que nada se corte: ni la hoja más alta que A4 ni textos más anchos que su lugar.
+// Revisa que nada se corte: ni una hoja más alta que A4 ni textos más anchos que su lugar.
 async function medirHoja(frame){
   const d = frame.contentDocument;
   if (!d) return ["No se pudo revisar la vista previa."];
@@ -565,7 +669,7 @@ async function medirHoja(frame){
   await new Promise(r => setTimeout(r, 30));
   const problemas = new Set();
   for (const hoja of d.querySelectorAll(".hoja")) {
-    if (hoja.scrollHeight > hoja.clientHeight + 1) problemas.add("El recibo no entra en una hoja. Acortá las observaciones, el domicilio o el nombre.");
+    if (hoja.scrollHeight > hoja.clientHeight + 1) problemas.add("El documento no entra en una hoja. Acortá las observaciones, el domicilio o el nombre.");
     for (const el of hoja.querySelectorAll("*")) {
       if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
         const campo = el.closest(".campo");
@@ -593,7 +697,7 @@ $("#d-form").addEventListener("input", e => {
   if (el.id === "d-c-dni") buscarComprador(el.value);
   pedirPrevia();
 });
-$("#d-form").addEventListener("change", e => { mostrarSaldo(); if (e.target.type === "checkbox" || e.target.tagName === "SELECT" || e.target.type === "date") pedirPrevia(); });
+$("#d-form").addEventListener("change", e => { mostrarSaldo(); if (e.target.type === "checkbox" || e.target.tagName === "SELECT" || e.target.type === "date" || e.target.type === "time") pedirPrevia(); });
 
 // Si el DNI ya está guardado, se completan los demás datos del comprador.
 let ultimoDniBuscado = "";
@@ -604,7 +708,7 @@ async function buscarComprador(v){
   try {
     const {comprador: c} = await call("GET", "/api/compradores/" + dni);
     if (!c || soloDigitos($("#d-c-dni").value) !== dni) return;
-    for (const k of ["nombre", "telefono", "domicilio", "localidad"]) { const el = $("#d-c-" + k); el.value = c[k] || ""; actualizarContador(el); }
+    for (const k of ["nombre", "telefono", "domicilio", "localidad", "provincia"]) { const el = $("#d-c-" + k); if (el) { el.value = c[k] || ""; actualizarContador(el); } }
     $("#d-comp-hint").textContent = "Este comprador ya estaba cargado: se completaron sus datos. Revisalos por si cambió algo.";
     $("#d-comp-hint").hidden = false;
     pedirPrevia();
@@ -615,15 +719,15 @@ $("#d-form").addEventListener("submit", async e => {
   e.preventDefault();
   if (!doc.listo) return;
   const btn = $("#d-generar"), v = doc.version;
-  // La pestaña se abre ya (con el clic) para que el navegador no la bloquee; después se carga el recibo.
+  // La pestaña se abre ya (con el clic) para que el navegador no la bloquee; después se carga el documento.
   const w = window.open("", "_blank");
-  if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">Generando el recibo…</p>');
+  if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">Generando el documento…</p>');
   btn.disabled = true; btn.textContent = "Generando…";
   try {
     const r = await call("POST", `/api/documentos/${doc.tipo.id}`, leerFormulario());
     const url = `/api/documentos/${doc.tipo.id}/${r.numero}?imprimir=1`;
     if (w) w.location.href = url; else window.open(url, "_blank");
-    toast(`${doc.tipo.nombre} N.º ${r.numero} generado.`);
+    toast(`${doc.tipo.nombre}${doc.tipo.numeroInterno ? "" : " N.º " + r.numero} generado.`);
     await abrirAuto(doc.auto.slug);
   } catch (err) {
     if (w) w.close();
@@ -635,21 +739,23 @@ $("#d-form").addEventListener("submit", async e => {
 $("#d-back").onclick = $("#d-cancel").onclick = () => abrirAuto(doc.auto.slug).catch(err => toast(err.message));
 
 // ── datos de la empresa ──
-let empresa = null, logoNuevo = null;
+let empresa = null, logosNuevos = {}, logoEligiendo = null;
 async function abrirEmpresa(){
   empresa = await call("GET", "/api/empresa");
-  const {tipos} = await cargarTipos();
-  logoNuevo = null;
-  $("#emp-campos").innerHTML = empresa.campos.map(c => `<label><b>${esc(c.etiqueta)}</b><input data-emp="${esc(c.id)}" maxlength="${c.max}" value="${esc(empresa.datos[c.id])}" required></label>`).join("");
-  $("#emp-logo").src = empresa.logo; $("#emp-logo-original").hidden = !empresa.logoPropio;
-  $("#emp-num").innerHTML = `<label><b>Numeración</b></label>` + tipos.map(t => { const n = empresa.numeracion[t.id]; return `
+  logosNuevos = {};
+  $("#emp-campos").innerHTML = empresa.campos.map(c => `<label${c.id === "lugar_firma" ? ' class="full"' : ""}><b>${esc(c.etiqueta)}</b><input data-emp="${esc(c.id)}" maxlength="${c.max}" value="${esc(empresa.datos[c.id])}" required></label>`).join("");
+  $("#emp-logos").innerHTML = `<label><b>Logos</b></label><div class="row" style="gap:28px;align-items:flex-start">` + Object.entries(empresa.logos).map(([k, l]) => `
+    <div class="logo-box"><img data-logo-img="${k}" src="${l.src}" alt="${esc(l.etiqueta)}"><div><p style="margin:0 0 8px">${esc(l.etiqueta)}</p><div class="row">
+      <button class="btn ghost sm" type="button" data-logo-cambiar="${k}">Cambiar</button>
+      <button class="btn ghost sm" type="button" data-logo-original="${k}" ${l.propio ? "" : "hidden"}>Volver al original</button></div></div></div>`).join("") + "</div>";
+  $("#emp-num").innerHTML = `<label><b>Numeración</b></label>` + Object.entries(empresa.numeracion).map(([id, n]) => `
     <div class="form3" style="align-items:end;margin-top:6px">
-      <div><b style="font-size:.9rem">${esc(t.nombre)}</b><p class="hint" data-num-prev="${esc(t.id)}"></p></div>
-      <label><b>Punto de venta</b><input type="number" min="1" max="9999" data-num-pv="${esc(t.id)}" value="${n.puntoVenta}"></label>
-      <label><b>Próximo número</b><input type="number" min="1" max="99999999" data-num-prox="${esc(t.id)}" value="${n.proximo}"></label>
-    </div>`; }).join("") + '<p class="hint">Para seguir la numeración de los recibos en papel, poné acá el próximo número que corresponde. No se puede volver a un número ya emitido.</p>';
+      <div><b style="font-size:.9rem">${esc(n.nombre)}</b><p class="hint" data-num-prev="${esc(id)}"></p></div>
+      <label><b>Punto de venta</b><input type="number" min="1" max="9999" data-num-pv="${esc(id)}" value="${n.puntoVenta}"></label>
+      <label><b>Próximo número</b><input type="number" min="1" max="99999999" data-num-prox="${esc(id)}" value="${n.proximo}"></label>
+    </div>`).join("") + '<p class="hint">Cada documento tiene su propia numeración. Para seguir la de los recibos en papel, poné acá el próximo número que corresponde. No se puede volver a un número ya emitido.</p>';
   previaNumeros(); $("#emp-err").textContent = "";
-  vista("v-empresa");
+  ed = null; vista("v-empresa");
 }
 function previaNumeros(){
   document.querySelectorAll("[data-num-prev]").forEach(p => {
@@ -658,21 +764,22 @@ function previaNumeros(){
   });
 }
 $("#emp-num").addEventListener("input", previaNumeros);
-$("#go-empresa").onclick = () => abrirEmpresa().catch(err => toast(err.message));
-$("#emp-back").onclick = () => loadList().catch(err => toast(err.message));
-$("#emp-logo-cambiar").onclick = () => $("#emp-logo-file").click();
+$("#emp-logos").addEventListener("click", e => {
+  const c = e.target.closest("[data-logo-cambiar]"), o = e.target.closest("[data-logo-original]");
+  if (c) { logoEligiendo = c.dataset.logoCambiar; $("#emp-logo-file").click(); }
+  if (o) { const k = o.dataset.logoOriginal; logosNuevos[k] = "defecto"; $(`[data-logo-img="${k}"]`).style.opacity = .3; toast("Al guardar vuelve el logo original."); }
+});
 $("#emp-logo-file").onchange = e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const r = new FileReader(); r.onload = () => { logoNuevo = r.result; $("#emp-logo").src = logoNuevo; }; r.readAsDataURL(f);
+  const f = e.target.files[0]; e.target.value = ""; if (!f || !logoEligiendo) return;
+  const k = logoEligiendo, r = new FileReader();
+  r.onload = () => { logosNuevos[k] = {data: r.result}; const img = $(`[data-logo-img="${k}"]`); img.src = r.result; img.style.opacity = 1; };
+  r.readAsDataURL(f);
 };
-$("#emp-logo-original").onclick = () => { logoNuevo = "defecto"; $("#emp-logo").src = "data:,"; $("#emp-logo").alt = "Se va a usar el logo original"; toast("Al guardar vuelve el logo original."); };
 $("#v-empresa").addEventListener("submit", async e => {
   e.preventDefault();
   const datos = {}; document.querySelectorAll("[data-emp]").forEach(i => datos[i.dataset.emp] = i.value);
   const numeracion = {}; document.querySelectorAll("[data-num-pv]").forEach(i => { const id = i.dataset.numPv; numeracion[id] = {puntoVenta: +i.value, proximo: +$(`[data-num-prox="${id}"]`).value}; });
-  const body = {datos, numeracion};
-  if (logoNuevo === "defecto") body.logoDefecto = true; else if (logoNuevo) body.logo = {data: logoNuevo};
-  try { await call("PUT", "/api/empresa", body); toast("Datos de la empresa guardados"); await abrirEmpresa(); }
+  try { await call("PUT", "/api/empresa", {datos, numeracion, logos: logosNuevos}); toast("Datos de la empresa guardados"); await abrirEmpresa(); }
   catch (err) { $("#emp-err").textContent = err.message; }
 });
 
