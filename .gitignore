@@ -1,3 +1,7 @@
+# Datos privados del panel: patentes, precios, compradores (DNI, domicilio, teléfono), recibos y
+# datos de la empresa. Viven solo en la PC donde corre el panel. Ver README.
+data/privado/
+
 # Publicaciones eliminadas desde el panel admin (copia de seguridad local, no se sube)
 data/papelera/
 *.tmp

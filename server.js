@@ -1,31 +1,46 @@
 // Masiv Motors: servidor del sitio y del panel admin. No usa dependencias, se inicia con `node server.js`.
-// La página pública es estática (index.html + data/cars.js + img/); este servidor solo hace falta
-// para el panel, que es el que escribe data/cars.js y guarda las fotos en img/.
+// La página pública es estática (index.html + data/cars.js + img/); este servidor hace falta para el panel,
+// que escribe data/cars.js, guarda las fotos en img/ y genera los documentos (recibos de seña).
+//
+// Datos públicos y privados:
+//   data/cars.js    PÚBLICO. Lo que se ve en la web. Nunca lleva patente, precio ni datos de compradores.
+//   data/privado/   PRIVADO. Patentes, precios de referencia, compradores, documentos, datos de la empresa.
+//                   Está en .gitignore y este servidor no lo sirve nunca: solo se lee a través del panel, con login.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { crearAlmacen, escribirAtomico } = require("./lib/almacen");
+const { crearDocumentos } = require("./lib/documentos");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cambiá estos dos valores antes de publicar el sitio en internet.
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "masiv-1365";
 
-const PORT = Number(process.env.PORT) || 8787;
+// Opciones por línea de comandos (--puerto=8788 --datos=otra/carpeta), útiles para pruebas.
+const arg = nombre => { const a = process.argv.find(x => x.startsWith(`--${nombre}=`)); return a ? a.slice(nombre.length + 3) : undefined; };
+const PORT = Number(arg("puerto") ?? process.env.PORT ?? 8787);
 // Por defecto solo responde en esta PC. En un hosting, definí HOST=0.0.0.0.
 const HOST = process.env.HOST || "127.0.0.1";
 
 const ROOT = __dirname;
-const DATA_FILE = path.join(ROOT, "data", "cars.js");
-const IMG_DIR = path.join(ROOT, "img");
-const TRASH_DIR = path.join(ROOT, "data", "papelera");
-const DATA_HEADER = "// Publicaciones de Masiv Motors. Este archivo lo escribe el panel admin; no hace falta editarlo a mano.\n";
+const DATA_DIR = path.resolve(ROOT, arg("datos") || process.env.MASIV_DATOS || "data");
+const IMG_DIR = path.resolve(ROOT, arg("img") || process.env.MASIV_IMG || "img");
+const DATA_FILE = path.join(DATA_DIR, "cars.js");
+const TRASH_DIR = path.join(DATA_DIR, "papelera");
+const DATA_HEADER = "// Publicaciones de Masiv Motors. Este archivo lo escribe el panel admin; no hace falta editarlo a mano.\n// Es público: nunca pongas acá patentes, precios ni datos de compradores (van en data/privado/).\n";
 const MAX_BODY = 150 * 1024 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const PHOTO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const DOMINIO = /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/;
+const ESTADOS = ["disponible", "senado"];
 
-// ── Datos ────────────────────────────────────────────────────────────────────
+const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
+const documentos = crearDocumentos({ almacen, dirPlantillas: path.join(ROOT, "plantillas") });
+
+// ── Datos públicos ───────────────────────────────────────────────────────────
 function readCars() {
   if (!fs.existsSync(DATA_FILE)) return [];
   const text = fs.readFileSync(DATA_FILE, "utf8");
@@ -33,12 +48,75 @@ function readCars() {
   if (a < 0 || b < a) return [];
   return JSON.parse(text.slice(a, b + 1));
 }
+// Solo estos campos llegan a data/cars.js, en este orden. Cualquier otro (precio, patente...) se descarta.
+const publico = c => ({
+  slug: c.slug, codigo: c.codigo, brand: c.brand, model: c.model, ver: c.ver, year: c.year, km: c.km,
+  fuel: c.fuel, box: c.box, color: c.color, body: c.body, hl: c.hl, estado: c.estado || "disponible",
+  hidden: !!c.hidden, photos: c.photos, cover: c.cover,
+});
 function writeCars(cars) {
-  const body = DATA_HEADER + "window.MASIV_CARS = [\n" + cars.map(c => "  " + JSON.stringify(c)).join(",\n") + "\n];\n";
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  const tmp = DATA_FILE + ".tmp";
-  fs.writeFileSync(tmp, body, "utf8");
-  fs.renameSync(tmp, DATA_FILE);
+  const body = DATA_HEADER + "window.MASIV_CARS = [\n" + cars.map(c => "  " + JSON.stringify(publico(c))).join(",\n") + "\n];\n";
+  escribirAtomico(DATA_FILE, body);
+}
+
+// ── Datos privados de cada auto (data/privado/autos.json): patente y precio de referencia ──
+const leerPrivados = () => almacen.leer("autos.json", {});
+const escribirPrivados = p => almacen.escribir("autos.json", p);
+const normalizarDominio = v => String(v == null ? "" : v).toUpperCase().replace(/[\s.\-_]/g, "");
+
+function validarDominio(dominio, slug, cars, priv) {
+  if (!dominio) return;
+  if (!DOMINIO.test(dominio)) throw httpError(400, `La patente "${dominio}" no es válida: tiene que ser AAA000 o AA000AA.`);
+  const otro = cars.find(c => c.slug !== slug && priv[c.slug] && priv[c.slug].dominio === dominio);
+  if (otro) throw httpError(400, `La patente ${dominio} ya está cargada en otro auto: ${otro.brand} ${otro.model} ${otro.year} (código ${otro.codigo}).`);
+}
+function leerPrecio(d) {
+  const monto = String(d.precio_monto == null ? "" : d.precio_monto).replace(/[.\s]/g, "");
+  if (!monto) return null;
+  if (!/^\d{1,11}$/.test(monto) || Number(monto) <= 0) throw httpError(400, "El precio de referencia tiene que ser un número mayor a cero, sin centavos.");
+  return { moneda: d.precio_moneda === "US$" ? "US$" : "$", monto: Number(monto) };
+}
+const conPrivados = (c, priv) => ({ ...c, dominio: (priv[c.slug] || {}).dominio || "", precio: (priv[c.slug] || {}).precio || null });
+
+// ── Códigos públicos: cada auto nuevo toma el siguiente y nunca se reutiliza el de uno eliminado ──
+function siguienteCodigo(cars) {
+  return almacen.conCandado("codigos", () => {
+    const guardado = almacen.leer("codigos.json", { ultimo: 0 });
+    const n = Math.max(guardado.ultimo, ...cars.map(c => c.codigo || 0)) + 1;
+    almacen.escribir("codigos.json", { ultimo: n });
+    return n;
+  });
+}
+
+// ── Migración: saca los precios de data/cars.js (público) y los pasa a data/privado/autos.json ──
+// Se hace sola al iniciar el servidor, una vez. También asigna códigos y estado a los autos que no los tengan.
+function migrar() {
+  const cars = readCars();
+  const conPrecio = cars.filter(c => "price" in c);
+  const faltan = cars.filter(c => !Number.isInteger(c.codigo) || !ESTADOS.includes(c.estado));
+  if (!conPrecio.length && !faltan.length) return;
+  if (conPrecio.length) {
+    const respaldo = almacen.ruta("respaldo", `cars-antes-de-migrar-${stamp()}.js`);
+    fs.mkdirSync(path.dirname(respaldo), { recursive: true });
+    fs.copyFileSync(DATA_FILE, respaldo);
+    const priv = leerPrivados();
+    for (const c of conPrecio) {
+      const m = /^\s*(US\$|\$)\s*([\d.]+)\s*$/.exec(String(c.price));
+      const p = priv[c.slug] = priv[c.slug] || {};
+      if (m && Number(m[2].replace(/\./g, "")) > 0) { if (!p.precio) p.precio = { moneda: m[1], monto: Number(m[2].replace(/\./g, "")) }; }
+      else if (c.price) console.warn(`Migración: no se pudo leer el precio "${c.price}" de ${c.slug}. Cargalo a mano desde el panel.`);
+    }
+    escribirPrivados(priv);
+  }
+  const guardado = almacen.leer("codigos.json", { ultimo: 0 });
+  let ultimo = Math.max(guardado.ultimo, ...cars.map(c => Number.isInteger(c.codigo) ? c.codigo : 0));
+  for (const c of cars) {
+    if (!Number.isInteger(c.codigo)) c.codigo = ++ultimo;
+    if (!ESTADOS.includes(c.estado)) c.estado = "disponible";
+  }
+  almacen.escribir("codigos.json", { ultimo });
+  writeCars(cars);
+  console.log(`Migración: ${conPrecio.length} precios pasaron a data/privado/autos.json; ${faltan.length} autos recibieron código y estado.`);
 }
 
 const text = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
@@ -49,9 +127,10 @@ function slugify(s) {
 function cleanFields(d) {
   return {
     brand: text(d.brand, 40), model: text(d.model, 60), ver: text(d.ver, 80),
-    year: int(d.year, 1900, 2100), km: int(d.km, 0, 9999999), price: text(d.price, 30),
+    year: int(d.year, 1900, 2100), km: int(d.km, 0, 9999999),
     fuel: text(d.fuel, 30), box: text(d.box, 40), color: text(d.color, 30), body: text(d.body, 50),
     hl: (Array.isArray(d.hl) ? d.hl : []).map(h => text(h, 140)).filter(Boolean).slice(0, 20),
+    estado: ESTADOS.includes(d.estado) ? d.estado : "disponible",
     hidden: !!d.hidden,
   };
 }
@@ -64,7 +143,7 @@ function moveToTrash(src, ...destParts) {
   try { fs.renameSync(src, dest); }
   catch { fs.cpSync(src, dest, { recursive: true }); fs.rmSync(src, { recursive: true, force: true }); }
 }
-const stamp = () => new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+function stamp() { return new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19); }
 
 function imageExt(buf) {
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return ".jpg";
@@ -72,6 +151,7 @@ function imageExt(buf) {
   if (buf.length > 12 && buf.toString("latin1", 0, 4) === "RIFF" && buf.toString("latin1", 8, 12) === "WEBP") return ".webp";
   return null;
 }
+const dataUriABuffer = s => Buffer.from(String(s).slice(String(s).indexOf(",") + 1), "base64");
 
 // Guarda las fotos de una publicación. `photos` mezcla nombres de archivos que ya están en la
 // carpeta con fotos nuevas ({data: "data:image/...;base64,..."}), en el orden en que se muestran.
@@ -83,7 +163,7 @@ function savePhotos(slug, photos, cover, previous) {
     if (typeof p === "string") {
       if (PHOTO_NAME.test(p) && fs.existsSync(path.join(dir, p)) && !names.includes(p)) names.push(p);
     } else if (p && typeof p.data === "string") {
-      const buf = Buffer.from(p.data.slice(p.data.indexOf(",") + 1), "base64");
+      const buf = dataUriABuffer(p.data);
       const ext = imageExt(buf);
       if (!ext) throw httpError(400, "Una de las fotos no es una imagen JPG, PNG o WebP.");
       const name = "f-" + Date.now().toString(36) + "-" + crypto.randomBytes(3).toString("hex") + ext;
@@ -149,7 +229,44 @@ function serveFile(res, file) {
   });
 }
 
-async function api(req, res, route) {
+// El documento guardado se sirve tal cual. Si está anulado se le superpone la marca "ANULADO", y con
+// ?imprimir=1 se abre el cuadro de impresión. Ninguna de las dos cosas cambia la copia guardada.
+function sendDocumento(res, { doc, html }, imprimir) {
+  const nonce = crypto.randomBytes(12).toString("base64");
+  let out = html;
+  if (doc.estado === "anulado") out = out.replace("</head>", `<style>.hoja{position:relative}.hoja::after{content:"ANULADO";position:absolute;left:0;right:0;top:42%;text-align:center;font:700 92pt/1 Arial,sans-serif;letter-spacing:.08em;color:rgba(190,20,20,.28);transform:rotate(-32deg);pointer-events:none}</style>\n</head>`);
+  if (imprimir) out = out.replace("</body>", `<script nonce="${nonce}">addEventListener("load",()=>document.fonts.ready.then(()=>setTimeout(()=>print(),150)))</script>\n</body>`);
+  send(res, 200, out, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+    "X-Robots-Tag": "noindex",
+    "Referrer-Policy": "no-referrer",
+  });
+}
+
+function buscarAuto(slug) {
+  const cars = readCars();
+  const car = cars.find(c => c.slug === slug);
+  if (!car) throw httpError(404, "Esa publicación ya no existe.");
+  return { cars, car };
+}
+
+// Auto con su patente, para un documento. Si el auto no tiene patente y el documento la pide, se usa la del formulario.
+function autoParaDocumento(body, tipo) {
+  const { cars, car } = buscarAuto(String(body.auto || ""));
+  const priv = leerPrivados();
+  let dominio = (priv[car.slug] || {}).dominio || "";
+  let dominioNuevo = "";
+  if (!dominio && tipo.pideDominio) {
+    dominioNuevo = normalizarDominio(body.dominio);
+    if (!dominioNuevo) throw httpError(400, "Cargá la patente del auto.");
+    validarDominio(dominioNuevo, car.slug, cars, priv);
+    dominio = dominioNuevo;
+  }
+  return { cars, car, auto: { ...car, dominio }, dominioNuevo };
+}
+
+async function api(req, res, route, url) {
   const method = req.method;
   // A cross-site page can't make these requests: the cookie is SameSite=Strict and bodies must be JSON.
   if (method !== "GET" && req.headers.origin && req.headers.origin.replace(/^https?:\/\//, "") !== req.headers.host) throw httpError(403, "Origen no permitido.");
@@ -179,22 +296,31 @@ async function api(req, res, route) {
     if (token) sessions.delete(token);
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie("", 0) });
   }
+  // De acá en adelante todo requiere haber iniciado sesión.
   if (!token) throw httpError(401, "Tenés que iniciar sesión.");
 
-  if (route === "/api/cars" && method === "GET") return send(res, 200, readCars());
+  // ── Publicaciones ──
+  if (route === "/api/cars" && method === "GET") {
+    const priv = leerPrivados();
+    return send(res, 200, readCars().map(c => conPrivados(c, priv)));
+  }
 
   if (route === "/api/cars" && method === "POST") {
     const body = await readJson(req);
     const fields = cleanFields(body);
     if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
-    const cars = readCars();
+    const cars = readCars(), priv = leerPrivados();
+    const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
+    validarDominio(dominio, null, cars, priv);
     const base = slugify(`${fields.brand} ${fields.model} ${fields.year}`) || "auto";
     let slug = base, i = 2;
     while (cars.some(c => c.slug === slug) || fs.existsSync(path.join(IMG_DIR, slug))) slug = base + "-" + i++;
-    const car = { slug, ...fields, ...savePhotos(slug, body.photos, body.cover, null) };
+    const car = { slug, codigo: siguienteCodigo(cars), ...fields, ...savePhotos(slug, body.photos, body.cover, null) };
     cars.unshift(car);
+    priv[slug] = { dominio, precio };
+    escribirPrivados(priv);
     writeCars(cars);
-    return send(res, 201, car);
+    return send(res, 201, conPrivados(car, priv));
   }
 
   if (route === "/api/order" && method === "POST") {
@@ -204,7 +330,7 @@ async function api(req, res, route) {
     const sorted = [...order.map(s => cars.find(c => c.slug === s)).filter(Boolean)];
     for (const c of cars) if (!sorted.includes(c)) sorted.push(c);
     writeCars(sorted);
-    return send(res, 200, sorted);
+    return send(res, 200, { ok: true });
   }
 
   const m = /^\/api\/cars\/([a-z0-9-]+)$/.exec(route);
@@ -216,48 +342,125 @@ async function api(req, res, route) {
       const body = await readJson(req);
       const fields = cleanFields(body);
       if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
-      const car = { slug: m[1], ...fields, ...savePhotos(m[1], body.photos, body.cover, cars[idx]) };
+      const priv = leerPrivados();
+      const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
+      validarDominio(dominio, m[1], cars, priv);
+      const car = { slug: m[1], codigo: cars[idx].codigo, ...fields, ...savePhotos(m[1], body.photos, body.cover, cars[idx]) };
       cars[idx] = car;
+      priv[m[1]] = { ...priv[m[1]], dominio, precio };
+      escribirPrivados(priv);
       writeCars(cars);
-      return send(res, 200, car);
+      return send(res, 200, conPrivados(car, priv));
     }
     if (method === "DELETE") {
       const [gone] = cars.splice(idx, 1);
+      const priv = leerPrivados(), privGone = priv[gone.slug] || null;
+      delete priv[gone.slug];
       writeCars(cars);
+      escribirPrivados(priv);
       const t = stamp();
       moveToTrash(path.join(IMG_DIR, gone.slug), t + "_" + gone.slug);
       fs.mkdirSync(TRASH_DIR, { recursive: true });
-      fs.writeFileSync(path.join(TRASH_DIR, t + "_" + gone.slug + ".json"), JSON.stringify(gone, null, 2), "utf8");
+      fs.writeFileSync(path.join(TRASH_DIR, t + "_" + gone.slug + ".json"), JSON.stringify({ ...gone, privado: privGone }, null, 2), "utf8");
       return send(res, 200, { ok: true });
+    }
+  }
+
+  // ── Empresa (datos que van en los documentos, logo y numeración) ──
+  if (route === "/api/empresa" && method === "GET") return send(res, 200, documentos.empresa());
+  if (route === "/api/empresa" && method === "PUT") {
+    const body = await readJson(req);
+    let imagenLogo = null;
+    if (body.logo && typeof body.logo.data === "string") {
+      const buf = dataUriABuffer(body.logo.data), ext = imageExt(buf);
+      if (!ext) throw httpError(400, "El logo tiene que ser una imagen PNG, JPG o WebP.");
+      if (buf.length > 3 * 1024 * 1024) throw httpError(400, "El logo pesa más de 3 MB. Usá una imagen más chica.");
+      imagenLogo = { buf, ext };
+    }
+    return send(res, 200, documentos.guardarEmpresa(body, { imagenLogo }));
+  }
+
+  // ── Compradores ──
+  const mc = /^\/api\/compradores\/(\d{7,8})$/.exec(route);
+  if (mc && method === "GET") return send(res, 200, { comprador: documentos.comprador(mc[1]) });
+
+  // ── Documentos ──
+  if (route === "/api/documentos/tipos" && method === "GET") return send(res, 200, documentos.describir());
+  if (route === "/api/documentos" && method === "GET") return send(res, 200, documentos.listar(url.searchParams.get("auto") || ""));
+
+  const md = /^\/api\/documentos\/([a-z0-9-]+)(?:\/(vista-previa|\d{4}-\d{8})(?:\/(anular))?)?$/.exec(route);
+  if (md) {
+    const tipo = documentos.tipo(md[1]);
+    const [, , numero, accion] = md;
+
+    if (numero === "vista-previa" && method === "POST") {
+      const body = await readJson(req);
+      let auto;
+      try { ({ auto } = autoParaDocumento(body, tipo)); }
+      catch (e) { if (e.status === 400) return send(res, 200, { errores: [e.message] }); throw e; }
+      return send(res, 200, documentos.vistaPrevia(tipo.id, body, auto));
+    }
+
+    if (!numero && method === "POST") {
+      const body = await readJson(req);
+      const { car, auto, dominioNuevo } = autoParaDocumento(body, tipo);
+      const doc = documentos.generar(tipo.id, body, auto);
+      // La patente cargada en el formulario queda guardada en el auto, y el auto cambia de estado (ej. Señado).
+      if (dominioNuevo) { const priv = leerPrivados(); priv[car.slug] = { ...priv[car.slug], dominio: dominioNuevo }; escribirPrivados(priv); }
+      if (tipo.estadoAuto) {
+        const cars = readCars(), c = cars.find(x => x.slug === car.slug);
+        if (c && c.estado !== tipo.estadoAuto) { c.estado = tipo.estadoAuto; writeCars(cars); }
+      }
+      return send(res, 201, doc);
+    }
+
+    if (numero && numero !== "vista-previa" && !accion && method === "GET")
+      return sendDocumento(res, documentos.obtener(tipo.id, numero), url.searchParams.get("imprimir") === "1");
+
+    if (numero && accion === "anular" && method === "POST") {
+      const body = await readJson(req);
+      const motivo = String(body.motivo || "").trim();
+      if (!motivo) throw httpError(400, "Escribí el motivo de la anulación.");
+      const doc = documentos.anular(tipo.id, numero, motivo);
+      // Si se pidió y no queda otro documento vigente de ese tipo para el auto, el auto vuelve a estar disponible.
+      let liberado = false;
+      if (body.liberarAuto && tipo.estadoAuto) {
+        const quedan = documentos.listar(doc.auto.slug).some(d => d.tipo === tipo.id && d.estado === "vigente");
+        const cars = readCars(), c = cars.find(x => x.slug === doc.auto.slug);
+        if (!quedan && c && c.estado === tipo.estadoAuto) { c.estado = "disponible"; writeCars(cars); liberado = true; }
+      }
+      return send(res, 200, { doc, liberado });
     }
   }
   throw httpError(404, "No encontrado.");
 }
 
 const server = http.createServer((req, res) => {
-  let route;
-  try { route = decodeURIComponent(new URL(req.url, "http://x").pathname); }
+  let url, route;
+  try { url = new URL(req.url, "http://x"); route = decodeURIComponent(url.pathname); }
   catch { return send(res, 400, { error: "Dirección inválida." }); }
 
   if (route.startsWith("/api/")) {
-    return api(req, res, route).catch(e => {
+    return api(req, res, route, url).catch(e => {
       if (!e.status) console.error(e);
       if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : "Error interno del servidor." });
     });
   }
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Método no permitido." });
 
-  // Only the public site is served: nothing else in the project folder is reachable.
+  // Only the public site is served: nothing else in the project folder is reachable (data/privado/ included).
   if (route === "/" || route === "/index.html") return serveFile(res, path.join(ROOT, "index.html"));
   if (route === "/admin" || route === "/admin.html") return serveFile(res, path.join(ROOT, "admin.html"));
   if (route === "/data/cars.js") return serveFile(res, DATA_FILE);
   if (route.startsWith("/img/")) {
-    const file = path.normalize(path.join(ROOT, route));
+    const file = path.normalize(path.join(IMG_DIR, route.slice(5)));
     const ext = path.extname(file).toLowerCase();
     if (file.startsWith(IMG_DIR + path.sep) && ext !== ".html" && ext !== ".js" && MIME[ext]) return serveFile(res, file);
   }
   send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" });
 });
+
+migrar();
 
 server.on("error", e => {
   if (e.code === "EADDRINUSE") console.error(`El puerto ${PORT} ya está en uso. Puede que el panel ya esté abierto: probá entrar a http://localhost:${PORT}/admin`);
@@ -265,5 +468,6 @@ server.on("error", e => {
   process.exit(1);
 });
 server.listen(PORT, HOST, () => {
-  console.log(`Masiv Motors funcionando.\n  Página:  http://localhost:${PORT}/\n  Admin:   http://localhost:${PORT}/admin\n\nDejá esta ventana abierta mientras uses el panel. Para cerrar: Ctrl+C.`);
+  const port = server.address().port;
+  console.log(`Masiv Motors funcionando.\n  Página:  http://localhost:${port}/\n  Admin:   http://localhost:${port}/admin\n\nDejá esta ventana abierta mientras uses el panel. Para cerrar: Ctrl+C.`);
 });

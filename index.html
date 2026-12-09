@@ -307,6 +307,11 @@ footer img{height:26px;width:auto;opacity:.9}
 @media (max-width:560px){.viewer .track{height:min(116vw,560px)}.viewer .v-arrow{display:none}}
 .shots button{aspect-ratio:3/4}
 
+/* auto señado y botón de precio */
+.badge.res{background:var(--amber);color:#111;border-color:transparent;backdrop-filter:none}
+.eyebrow .badge.res{font-family:var(--body);letter-spacing:0;text-transform:none;vertical-align:.1em}
+.vprice .btn{white-space:nowrap}
+
 </style>
 
 <header class="top">
@@ -348,7 +353,7 @@ footer img{height:26px;width:auto;opacity:.9}
       <div class="filters rv">
         <div class="chips" id="chips" role="group" aria-label="Filtrar por tipo"></div>
         <select class="sort" id="sort" aria-label="Ordenar">
-          <option value="">Destacados</option><option value="pa">Menor precio</option><option value="pd">Mayor precio</option><option value="y">Más nuevos</option><option value="k">Menos kilómetros</option>
+          <option value="">Destacados</option><option value="y">Más nuevos</option><option value="k">Menos kilómetros</option>
         </select>
       </div>
       <div class="grid" id="grid"></div>
@@ -365,7 +370,7 @@ footer img{height:26px;width:auto;opacity:.9}
         <p>Trabajamos con crédito personal del Banco Nación. Las cuotas son fijas y el auto no queda prendado.</p>
       </div>
       <ol class="steps rv">
-        <li><h3>Nos pasás tu CUIL</h3><p>Por WhatsApp o en el salón. No hace falta recibo de sueldo ni presentar papeles.</p></li>
+        <li><h3>Nos pasás tu DNI</h3><p>Por WhatsApp o en el salón. No hace falta recibo de sueldo ni presentar papeles.</p></li>
         <li><h3>Simulamos el crédito</h3><p>En unos minutos sabés cuánto te presta el banco y cómo quedan las cuotas. Consultar no te compromete a nada.</p></li>
         <li><h3>Retirás tu auto</h3><p>Si el crédito cubre el total, no ponés anticipo. Si cubre una parte, completás con efectivo o entregando tu usado.</p></li>
       </ol>
@@ -432,14 +437,13 @@ footer img{height:26px;width:auto;opacity:.9}
 
 <dialog class="sim" id="sim" aria-labelledby="sim-title">
   <form id="sim-form">
-    <h2 class="display" id="sim-title">Simulá tu crédito</h2>
-    <p>Con tu DNI o CUIL el banco nos dice cuánto te presta y cómo quedan las cuotas. Te respondemos por WhatsApp y consultar no te compromete a nada.</p>
-    <label>Nombre y apellido<input id="sim-name" required autocomplete="name" maxlength="60"></label>
-    <label>DNI o CUIL<input id="sim-doc" required inputmode="numeric" maxlength="14" placeholder="Ej. 30123456"></label>
+    <h2 class="display" id="sim-title">Consultá la financiación</h2>
+    <p>Con tu DNI el banco nos dice cuánto te presta y cómo quedan las cuotas. Te respondemos por WhatsApp y consultar no te compromete a nada.</p>
+    <label>DNI<input id="sim-doc" required inputmode="numeric" maxlength="10" placeholder="Solo números, sin puntos" autocomplete="off"></label>
     <label>Vehículo que te interesa<select id="sim-car"></select></label>
     <p class="err" id="sim-err" role="alert"></p>
-    <div class="acts"><button class="btn">Enviar por WhatsApp</button><button type="button" class="btn ghost" id="sim-close">Cancelar</button></div>
-    <p class="fine">Tus datos van en tu propio mensaje de WhatsApp y los usamos solo para la simulación. Esta página no los guarda.</p>
+    <div class="acts"><button class="btn">Consultar por WhatsApp</button><button type="button" class="btn ghost" id="sim-close">Cancelar</button></div>
+    <p class="fine">Tu DNI va solo en tu propio mensaje de WhatsApp. Esta página no lo guarda.</p>
   </form>
 </dialog>
 
@@ -458,50 +462,25 @@ footer img{height:26px;width:auto;opacity:.9}
 // Número de WhatsApp del salón, con código de país y sin signos (ej. "5491122334455").
 const WHATSAPP = "5491139195883";
 
-// Las publicaciones se cargan desde data/cars.js (lo escribe el panel admin). Esta lista queda solo como respaldo.
-const CARS_INLINE = [
-  {slug:"volkswagen-suran-2011", brand:"Volkswagen", model:"Suran", ver:"1.6 Comfortline", year:2011, km:128000, price:"$ 12.100.000", fuel:"Nafta", box:"Manual", color:"Gris", body:"Familiar", n:13,
-   hl:["Baúl amplio y barras de techo","Motor 1.6 nafta, 5 puertas","Muy buen estado de chapa, pintura e interior","Lista para transferir"]},
-  {slug:"honda-fit-2011", brand:"Honda", model:"Fit", ver:"Automático", year:2011, km:131000, price:"$ 13.250.000", fuel:"Nafta", box:"Automática", color:"Gris azulado", body:"Hatchback", n:19,
-   hl:["Caja automática","Motor i-VTEC","Interior muy cuidado","Auxilio y herramientas completos"]},
-  {slug:"ford-focus-2014", brand:"Ford", model:"Focus III", ver:"1.6 S", year:2014, km:98000, price:"$ 15.200.000", fuel:"Nafta", box:"Manual", color:"Azul oscuro", body:"Hatchback", n:19,
-   hl:["Service recién hecho","Cubiertas nuevas y auxilio sin rodar","Llantas de aleación y faros antiniebla","Volante multifunción","VTV vigente hasta 2027"]},
-  {slug:"ford-ecosport-titanium-2016", brand:"Ford", model:"EcoSport", ver:"1.6 Titanium 4x2", year:2016, km:114000, price:"$ 17.900.000", fuel:"Nafta", box:"Manual", color:"Negro", body:"SUV", n:15,
-   hl:["Service completo recién hecho","Cubiertas nuevas","Sensores de estacionamiento","Estéreo con bluetooth","Llantas de aleación y estribos"]},
-  {slug:"ford-ecosport-se-2017", brand:"Ford", model:"EcoSport", ver:"1.6 SE", year:2017, km:86000, price:"$ 17.900.000", fuel:"Nafta", box:"Manual", color:"Negro", body:"SUV", n:18,
-   hl:["Solo 86.000 km","Pantalla con bluetooth y controles al volante","Llantas de aleación y faros antiniebla","Aire acondicionado y levantavidrios eléctricos"]},
-  {slug:"volkswagen-gol-trend-2017", brand:"Volkswagen", model:"Gol Trend", ver:"1.6 MSI Highline", year:2017, km:101000, price:"$ 18.000.000", fuel:"Nafta", box:"Manual", color:"Gris plata", body:"Hatchback", n:19,
-   hl:["Versión full Highline","Pantalla táctil con bluetooth","Volante multifunción","Llantas de aleación y faros antiniebla"]},
-  {slug:"renault-duster-2019", brand:"Renault", model:"Duster", ver:"1.6 Privilege 4x2", year:2019, km:113000, price:"$ 19.800.000", fuel:"Nafta", box:"Manual", color:"Gris", body:"SUV", n:12,
-   hl:["Service de motor recién hecho","Cubiertas delanteras nuevas","Sensores de estacionamiento","Pantalla con bluetooth","Barras de techo y llantas de aleación"]},
-  {slug:"dodge-journey-2014", brand:"Dodge", model:"Journey", ver:"2.4 SXT Automática", year:2014, km:118000, price:"US$ 12.900", fuel:"Nafta", box:"Automática", color:"Negro", body:"SUV · 7 asientos", n:19,
-   hl:["Tres filas de asientos","Caja automática de 6 marchas, motor 2.4 de 170 cv","Service recién hecho y tren delantero nuevo","Techo solar y DVD trasero","Tapizado de cuero y climatizador"]},
-  {slug:"volkswagen-sharan-2011", brand:"Volkswagen", model:"Sharan", ver:"1.4 TSI Comfortline", year:2011, km:94000, price:"US$ 13.200", fuel:"Nafta", box:"Manual 6 marchas", color:"Gris celeste", body:"Monovolumen · 7 asientos", n:16,
-   hl:["Siete asientos y puertas corredizas","Cadena de distribución nueva completa","Embrague y aceite de caja nuevos","Pantalla con Android Auto","Cámaras y sensores adelante y atrás"]},
-  {slug:"toyota-etios-2020", brand:"Toyota", model:"Etios", ver:"1.5 XLS", year:2020, km:77000, price:"$ 22.200.000", fuel:"Nafta", box:"Manual", color:"Rojo", body:"Hatchback", n:22,
-   hl:["Motor 1.5 con cadena de distribución","Service completo recién hecho","VTV vigente hasta 2027","Pantalla táctil y volante multifunción","Llantas de aleación y faros antiniebla"]},
-  {slug:"toyota-corolla-2016", brand:"Toyota", model:"Corolla", ver:"1.8 SE-G CVT", year:2016, km:117000, price:"$ 25.500.000", fuel:"Nafta", box:"Automática CVT", color:"Azul", body:"Sedán", n:15,
-   hl:["Versión tope de gama SE-G","Motor 1.8 con cadena de distribución","Service recién hecho y cubiertas nuevas","Arranque por botón y llave presencia","Tapizado de cuero y climatizador"]},
-  {slug:"renault-kangoo-2021", brand:"Renault", model:"Kangoo II", ver:"Express Emotion 5 asientos 1.6 SCe", year:2021, km:61000, price:"$ 27.200.000", fuel:"Nafta", box:"Manual", color:"Gris", body:"Utilitario · 5 asientos", n:20,
-   hl:["Solo 61.000 km","Motor 1.6 SCe con cadena de distribución","Service recién hecho","Pantalla multimedia","Puerta lateral corrediza y portón doble"]}
-];
+// Las publicaciones se cargan desde data/cars.js (lo escribe el panel admin). No llevan precio: se consulta por WhatsApp.
 
 const $ = (s, r=document) => r.querySelector(s);
 const km = n => n.toLocaleString("es-AR") + " km";
 const pad = n => String(n).padStart(2, "0");
-const CARS = window.MASIV_CARS
-  ? window.MASIV_CARS.filter(c => !c.hidden)
-  : CARS_INLINE.map(c => ({...c, photos: Array.from({length:c.n}, (_, i) => pad(i+1) + ".jpg"), cover: "cover.jpg"}));
+const CARS = (window.MASIV_CARS || []).filter(c => !c.hidden);
+const reservado = c => c.estado === "senado";
+// "Volkswagen Suran 1.6 Comfortline 2011": identifica el auto en los mensajes de WhatsApp, junto con su código.
+const nombreAuto = c => [c.brand, c.model, c.ver, c.year].filter(Boolean).join(" ").replace(/\s+/g, " ");
+const msgPrecio = c => `Hola, quiero consultar el precio del ${nombreAuto(c)} (código ${c.codigo})`;
 const coverOf = c => { const f = c.cover || (c.photos || [])[0]; return f ? `img/${c.slug}/${f}` : "img/logo.png"; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const waLink = text => "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text);
 function wireWa(root=document){ root.querySelectorAll("[data-wa]").forEach(a => { a.href = waLink(a.dataset.wa); }); }
 
 // stock: filtros por tipo, orden y tarjetas
-$("#stock-note").textContent = CARS.length + " vehículos, todos revisados y listos para transferir.";
+$("#stock-note").textContent = window.MASIV_CARS ? CARS.length + " vehículos, todos revisados y listos para transferir." : "No se pudo cargar el stock. Escribinos por WhatsApp y te contamos qué tenemos.";
 const typeOf = c => String(c.body || "Otros").split(" ·")[0];
 const isAuto = c => /autom/i.test(c.box || "");
-const priceVal = c => { const n = Number(String(c.price).replace(/\D/g, "")) || 0; return /US/.test(c.price) ? n * 1e6 : n; }; // dólares al final al ordenar
 const filters = [["", "Todos", CARS.length]];
 { const by = {}; CARS.forEach(c => by[typeOf(c)] = (by[typeOf(c)] || 0) + 1);
   Object.entries(by).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => filters.push(["t:" + k, k, n])); }
@@ -513,16 +492,17 @@ $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip")
 $("#sort").addEventListener("change", e => { sSel = e.target.value; renderGrid(); });
 function renderGrid(){
   let list = CARS.filter(c => !fSel || (fSel === "auto" ? isAuto(c) : "t:" + typeOf(c) === fSel));
-  const cmp = { pa: (a, b) => priceVal(a) - priceVal(b), pd: (a, b) => priceVal(b) - priceVal(a), y: (a, b) => b.year - a.year, k: (a, b) => a.km - b.km }[sSel];
+  const cmp = { y: (a, b) => b.year - a.year, k: (a, b) => a.km - b.km }[sSel];
   if (cmp) list = [...list].sort(cmp);
+  list = [...list].sort((a, b) => reservado(a) - reservado(b)); // los reservados, al final
   $("#grid").innerHTML = list.length ? list.map((c, i) => `
   <a class="car rv" href="#${c.slug}" style="--rd:${(i % 3) * .08}s">
     <div class="ph">
-      <div class="badges">${isAuto(c) ? '<span class="badge">Automática</span>' : ""}${c.km < 90000 ? '<span class="badge num">' + km(c.km) + "</span>" : ""}</div>
+      <div class="badges">${reservado(c) ? '<span class="badge res">Reservado</span>' : ""}${isAuto(c) ? '<span class="badge">Automática</span>' : ""}${c.km < 90000 ? '<span class="badge num">' + km(c.km) + "</span>" : ""}</div>
       <img src="${coverOf(c)}" alt="${esc(c.brand+" "+c.model+" "+c.year)}" loading="lazy">
       ${(c.photos || []).length > 1 ? `<span class="count num">${c.photos.length} fotos</span>` : ""}
     </div>
-    <div class="meta"><h3>${esc(c.brand)} ${esc(c.model)}</h3><span class="price num">${esc(c.price)}</span></div>
+    <div class="meta"><h3>${esc(c.brand)} ${esc(c.model)}</h3></div>
     <div class="sub num">${c.year} · ${km(c.km)} · ${esc(String(c.box || "").split(" ")[0])}</div>
     <span class="go">Ver auto <span aria-hidden="true">→</span></span>
   </a>`).join("") : '<p class="empty">No hay autos con ese filtro ahora.</p>';
@@ -554,17 +534,17 @@ function renderVehicle(c){
   shots = (c.photos || []).map(f => `img/${c.slug}/${f}`);
   if (!shots.length) shots = [coverOf(c)];
   const name = `${c.brand} ${c.model} ${c.year}`;
-  const others = CARS.filter(o => o.slug !== c.slug).slice(0, 3);
+  const others = CARS.filter(o => o.slug !== c.slug && !reservado(o)).slice(0, 3);
   $("#vehicle").innerHTML = `
   <div class="wrap">
     <a class="back" href="#stock">← Volver al stock</a>
     <div class="vhead">
       <div>
-        <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;${esc(c.body)} · ${c.year}</div>
+        <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;${esc(c.body)} · ${c.year}${reservado(c) ? ' &nbsp;<span class="badge res">Reservado</span>' : ""}</div>
         <h1 class="display">${esc(c.brand)} ${esc(c.model)}</h1>
         <div class="ver">${esc(c.ver)}</div>
       </div>
-      <div class="vprice"><div class="p num">${esc(c.price)}</div><small>Precio de contado · Financiable</small></div>
+      <div class="vprice"><a class="btn" data-wa="${esc(msgPrecio(c))}" href="#visitanos" target="_blank" rel="noopener">Consultar precio</a><small>Te respondemos por WhatsApp · Código ${c.codigo} · Financiable</small></div>
     </div>
   </div>
   <div class="wrap">
@@ -590,7 +570,7 @@ function renderVehicle(c){
     <aside class="side">
       <h2>¿Te interesa?</h2>
       <p>Consultanos por este auto, pedí la simulación del crédito o coordiná para venir a verlo y probarlo.</p>
-      <a class="btn" data-wa="Hola! Me interesa el ${esc(name)} (${esc(c.price)})." href="#visitanos" target="_blank" rel="noopener">Consultar por WhatsApp</a>
+      <a class="btn" data-wa="${esc(`Hola, me interesa el ${nombreAuto(c)} (código ${c.codigo})`)}" href="#visitanos" target="_blank" rel="noopener">Consultar por WhatsApp</a>
       <button type="button" class="btn ghost" data-sim="${c.slug}">Simular financiación</button>
     </aside>
   </div>
@@ -604,7 +584,7 @@ function renderVehicle(c){
       <div class="grid">${others.map(o => `
         <a class="car" href="#${o.slug}">
           <div class="ph"><img src="${coverOf(o)}" alt="${esc(o.brand+" "+o.model+" "+o.year)}" loading="lazy"></div>
-          <div class="meta"><h3>${esc(o.brand)} ${esc(o.model)}</h3><span class="price num">${esc(o.price)}</span></div>
+          <div class="meta"><h3>${esc(o.brand)} ${esc(o.model)}</h3></div>
           <div class="sub num">${o.year} · ${km(o.km)} · ${esc(o.box.split(" ")[0])}</div>
         </a>`).join("")}</div>
     </div>
@@ -643,10 +623,10 @@ let tx = null;
 lb.addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, {passive:true});
 lb.addEventListener("touchend", e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); tx = null; });
 
-// credit simulation: the visitor fills in name and DNI/CUIL, and it all goes out in their own WhatsApp message
+// financing inquiry: the visitor types their DNI and it goes out only inside their own WhatsApp message (nothing is stored)
 const sim = $("#sim");
 $("#sim-car").innerHTML = `<option value="">Todavía no lo decidí</option>` +
-  CARS.map(c => `<option value="${c.slug}">${esc(c.brand)} ${esc(c.model)} ${c.year} · ${esc(c.price)}</option>`).join("");
+  CARS.map(c => `<option value="${c.slug}">${esc(nombreAuto(c))}${reservado(c) ? " (reservado)" : ""}</option>`).join("");
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-sim]");
   if (!b) return;
@@ -658,12 +638,14 @@ $("#sim-close").onclick = () => sim.close();
 sim.addEventListener("click", e => { if (e.target === sim) sim.close(); });
 $("#sim-form").addEventListener("submit", e => {
   e.preventDefault();
-  const name = $("#sim-name").value.replace(/\s+/g, " ").trim();
-  const doc = $("#sim-doc").value.replace(/\D/g, "");
-  if (![7, 8, 11].includes(doc.length)) { $("#sim-err").textContent = "Revisá el número: el DNI tiene 7 u 8 dígitos y el CUIL 11."; $("#sim-doc").focus(); return; }
+  const raw = $("#sim-doc").value;
+  const dni = raw.replace(/\D/g, "");
+  if (!/^[\d.\s]+$/.test(raw.trim()) || dni.length < 7 || dni.length > 8) { $("#sim-err").textContent = "Revisá el DNI: tiene que tener 7 u 8 números."; $("#sim-doc").focus(); return; }
+  const dniTxt = dni.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const car = CARS.find(c => c.slug === $("#sim-car").value);
-  const about = car ? ` para el ${car.brand} ${car.model} ${car.year} (${car.price})` : "";
-  window.open(waLink(`Hola! Soy ${name}. Quiero simular el crédito${about}. Mi ${doc.length === 11 ? "CUIL" : "DNI"} es ${doc}.`), "_blank", "noopener");
+  const about = car ? ` para el ${nombreAuto(car)} (código ${car.codigo})` : "";
+  window.open(waLink(`Hola, quiero consultar financiación${about}. Mi DNI es ${dniTxt}`), "_blank", "noopener");
+  $("#sim-doc").value = "";
   sim.close();
 });
 

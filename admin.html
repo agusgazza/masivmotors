@@ -7,14 +7,16 @@
 <title>Admin · Masiv Motors</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400..700&display=swap">
 <style>
-:root{color-scheme:dark;--floor:#09090A;--panel:#131315;--panel-2:#1B1B1E;--line:#2A2A2F;--paper:#F4F3EF;--mute:#A3A3AB;--red:#E3231C;--blue:#1338FF;--amber:#FFA300;
+:root{color-scheme:dark;--floor:#09090A;--panel:#131315;--panel-2:#1B1B1E;--line:#2A2A2F;--paper:#F4F3EF;--mute:#A3A3AB;--red:#E3231C;--blue:#1338FF;--amber:#FFA300;--ok:#3ecf8e;
   --display:"Archivo","Arial Black",Arial,sans-serif;--body:"Instrument Sans","Helvetica Neue",Arial,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--floor);color:var(--paper);font:16px/1.5 var(--body)}
 [hidden]{display:none!important}
 .wrap{max-width:1000px;margin:auto;padding:0 20px 80px}
-h1,h2,.btn,label b{font-family:var(--display);font-stretch:115%;text-transform:uppercase}
+.wrap.ancho{max-width:1320px}
+h1,h2,.btn,label b,legend{font-family:var(--display);font-stretch:115%;text-transform:uppercase}
 h1{font-weight:900;font-size:clamp(1.5rem,4vw,2.2rem);margin:0}
+h2{font-weight:800;font-size:1rem;margin:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:28px}
 .top img{height:30px;width:auto;display:block}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -23,30 +25,38 @@ h1{font-weight:900;font-size:clamp(1.5rem,4vw,2.2rem);margin:0}
 .btn.ghost:hover{border-color:var(--paper)}
 .btn.danger{background:transparent;color:#ff6b65;border-color:#5a2320}
 .btn.sm{padding:.55em .8em;font-size:.68rem}
-.btn:disabled{opacity:.5;cursor:wait}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 input,select,textarea{width:100%;font:inherit;color:var(--paper);background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:.7em .8em}
+input:read-only{color:var(--mute)}
 textarea{min-height:150px;resize:vertical}
 label{display:block}
 label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute);margin-bottom:6px}
 .hint{color:var(--mute);font-size:.86rem;margin:6px 0 0}
 .err{color:#ff6b65;margin:12px 0 0;min-height:1.5em}
+ul.err{padding-left:1.2em}
+.ok{color:var(--ok)}
 .login{max-width:360px;margin:12vh auto 0;padding:0 20px;display:grid;gap:16px}
 .login img{height:44px;width:auto}
 .list{display:grid;gap:10px;margin-top:24px}
 .item{display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px}
 .item img{width:84px;height:63px;object-fit:cover;display:block;background:var(--panel-2)}
-.item h2{font-size:.95rem;font-weight:800;margin:0}
+.item h2{font-size:.95rem;font-weight:800;margin:0;text-transform:uppercase}
 .item p{margin:2px 0 0;color:var(--mute);font-size:.88rem}
-.tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);padding:.1em .5em;margin-left:6px;color:var(--amber);vertical-align:middle}
+.tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);padding:.1em .5em;margin-left:6px;color:var(--amber);vertical-align:middle;font-family:var(--body);text-transform:none;letter-spacing:0}
+.tag.gris{color:var(--mute)}
+.tag.rojo{color:#ff6b65;border-color:#5a2320}
 @media (max-width:640px){.item{grid-template-columns:64px 1fr}.item img{width:64px;height:48px}.item .row{grid-column:1/-1}}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px}
 .form .full{grid-column:1/-1}
-@media (max-width:640px){.form{grid-template-columns:1fr}}
-.price{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.form3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:640px){.form,.form3{grid-template-columns:1fr}}
+.price{display:grid;grid-template-columns:96px 1fr;gap:8px}
 .checks{display:flex;gap:24px;flex-wrap:wrap}
-.checks label{display:flex;gap:8px;align-items:center}
-.checks input{width:auto}
+.checks label,label.check{display:flex;gap:8px;align-items:center}
+.checks input,label.check input{width:auto}
+.privado{border:1px dashed #4a3a14;background:#16130b;padding:16px}
+.privado-tit{margin:0 0 12px;font-size:.8rem;color:var(--amber);letter-spacing:.04em}
 .drop{border:2px dashed var(--line);padding:26px;text-align:center;color:var(--mute);cursor:pointer;background:var(--panel)}
 .drop.over{border-color:var(--amber);color:var(--paper)}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
@@ -58,8 +68,39 @@ label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;colo
 .photo button:hover{background:var(--panel-2)}
 .photo .flag{position:absolute;left:6px;top:6px;background:var(--amber);color:#000;font-size:.68rem;font-weight:700;padding:.1em .5em}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:grid;place-items:center;padding:20px;z-index:10}
-.modal>div{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:440px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);color:var(--floor);padding:.7em 1.2em;border-radius:2px;font-weight:600;z-index:20}
+.modal>div{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:460px;width:100%;display:grid;gap:14px}
+.modal p{margin:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);color:var(--floor);padding:.7em 1.2em;border-radius:2px;font-weight:600;z-index:20;max-width:90vw}
+
+/* documentos de un auto */
+.docs{margin-top:40px;border-top:1px solid var(--line);padding-top:24px}
+.doc{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:12px 14px;margin-top:10px}
+.doc p{margin:0;color:var(--mute);font-size:.88rem}
+.doc strong{font-variant-numeric:tabular-nums}
+.doc.anulado{opacity:.7}
+@media (max-width:640px){.doc{grid-template-columns:1fr}}
+
+/* generar documento */
+.docgrid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+@media (max-width:980px){.docgrid{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);padding:14px 16px 16px;margin:0 0 16px;display:grid;gap:14px;background:var(--panel)}
+legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);padding:0 6px}
+.ficha{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:.92rem}
+.ficha dt{color:var(--mute)}
+.ficha dd{margin:0}
+.cnt{display:block;text-align:right;font-size:.75rem;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.cnt.lleno{color:var(--amber)}
+.saldo{margin:0;font-size:.95rem}
+.previa{position:sticky;top:12px}
+.previa-head{display:flex;justify-content:space-between;gap:10px;font-size:.85rem;color:var(--mute);margin-bottom:8px}
+.marco{position:relative;overflow:hidden;border:1px solid var(--line);background:#e9e7e2}
+.marco iframe{position:absolute;left:0;top:0;width:860px;height:1190px;border:0;transform-origin:top left;background:#e9e7e2}
+.marco .vacio{position:absolute;inset:0;display:grid;place-items:center;color:#6a6458;font-size:.95rem;padding:20px;text-align:center}
+.estado-previa{margin:10px 0 0;font-size:.9rem}
+
+/* empresa */
+.logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.logo-box img{width:110px;height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);padding:6px}
 </style>
 </head>
 <body>
@@ -82,44 +123,101 @@ label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;colo
 <div class="wrap" id="v-app" hidden>
   <div class="top">
     <img src="img/logo.png" alt="Masiv Motors">
-    <div class="row"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
+    <div class="row"><button class="btn ghost sm" id="go-empresa" type="button">Datos de la empresa</button><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
   </div>
 
-  <section id="v-list">
+  <!-- ── Lista de publicaciones ── -->
+  <section id="v-list" data-vista>
     <div class="row" style="justify-content:space-between"><div><h1>Publicaciones</h1><p class="hint" id="count"></p></div><button class="btn" id="new" type="button">Nueva publicación</button></div>
     <div class="list" id="list"></div>
   </section>
 
-  <form id="v-edit" hidden>
-    <div class="row" style="justify-content:space-between"><h1 id="e-title"></h1><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+  <!-- ── Ficha del auto ── -->
+  <div id="v-edit" data-vista hidden>
+    <form id="e-form">
+      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+      <div class="form">
+        <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
+        <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
+        <label class="full"><b>Versión</b><input id="f-ver" maxlength="80" placeholder="Ej. 1.6 Titanium 4x2"></label>
+        <label><b>Año</b><input id="f-year" type="number" min="1950" max="2100" required></label>
+        <label><b>Kilometraje</b><input id="f-km" type="number" min="0" required></label>
+        <label><b>Combustible</b><input id="f-fuel" list="fuels"></label>
+        <label><b>Caja</b><input id="f-box" list="boxes"></label>
+        <label><b>Color</b><input id="f-color" maxlength="30"></label>
+        <label><b>Carrocería</b><input id="f-body" list="bodies" placeholder="Ej. SUV · 7 asientos"></label>
+        <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
+        <div class="full privado">
+          <p class="privado-tit">Datos internos · no se publican en la web</p>
+          <div class="form3">
+            <label><b>Patente</b><input id="f-dominio" maxlength="10" placeholder="AA000AA o AAA000" autocomplete="off" spellcheck="false"></label>
+            <label><b>Precio de referencia</b><span class="price"><select id="f-cur" aria-label="Moneda"><option>$</option><option>US$</option></select><input id="f-amount" inputmode="numeric" aria-label="Monto" placeholder="Opcional"></span></label>
+            <label><b>Estado</b><select id="f-estado"><option value="disponible">Disponible</option><option value="senado">Señado (en la web: Reservado)</option></select></label>
+          </div>
+          <p class="hint">En la web no se muestra el precio: aparece el botón "Consultar precio", que abre WhatsApp con el código del auto.</p>
+        </div>
+        <div class="full checks">
+          <label><input type="checkbox" id="f-visible"> Visible en la página</label>
+        </div>
+        <div class="full">
+          <label><b>Fotos</b></label>
+          <div class="drop" id="drop" tabindex="0" role="button">Arrastrá las fotos acá o hacé clic para elegirlas</div>
+          <input type="file" id="file" accept="image/*" multiple hidden>
+          <p class="hint">★ elige la foto de portada (la que se ve en el listado). ← → cambian el orden. ✕ la quita.</p>
+          <div class="photos" id="photos"></div>
+        </div>
+      </div>
+      <p class="err" id="e-err"></p>
+      <div class="row" style="justify-content:space-between">
+        <div class="row"><button class="btn" id="e-save">Guardar</button><button class="btn ghost" type="button" id="e-cancel">Cancelar</button></div>
+        <button class="btn danger" type="button" id="e-del">Eliminar publicación</button>
+      </div>
+    </form>
+
+    <section class="docs" id="e-docs" hidden>
+      <div class="row" style="justify-content:space-between"><div><h2>Documentos</h2><p class="hint">Recibos generados para este auto. Se generan con los datos guardados: si cambiaste algo arriba, guardá primero.</p></div><div class="row" id="e-doc-btns"></div></div>
+      <div id="e-doc-list"></div>
+    </section>
+  </div>
+
+  <!-- ── Generar un documento (recibo de seña, etc.) ── -->
+  <section id="v-doc" data-vista hidden>
+    <div class="row" style="justify-content:space-between"><div><h1 id="d-title"></h1><p class="hint" id="d-sub"></p></div><button class="btn ghost sm" type="button" id="d-back">← Volver al auto</button></div>
+    <div class="docgrid">
+      <form id="d-form" novalidate autocomplete="off">
+        <fieldset><legend>Vehículo</legend>
+          <dl class="ficha" id="d-auto"></dl>
+          <label id="d-dom-wrap" hidden><b>Patente</b><input id="d-dominio" maxlength="10" placeholder="AA000AA o AAA000" spellcheck="false"><span class="hint">Este auto no tiene la patente cargada: se guarda en el auto al generar.</span></label>
+        </fieldset>
+        <fieldset><legend>Comprador</legend><div id="d-comprador" style="display:grid;gap:14px"></div><p class="hint" id="d-comp-hint" hidden></p></fieldset>
+        <fieldset><legend>Operación</legend><div id="d-operacion" style="display:grid;gap:14px"></div><p class="saldo" id="d-saldo"></p></fieldset>
+        <label class="check"><input type="checkbox" id="d-dup"> Imprimir también el duplicado (segunda página)</label>
+        <ul class="err" id="d-err"></ul>
+        <div class="row"><button class="btn" id="d-generar" disabled>Generar PDF</button><button class="btn ghost" type="button" id="d-cancel">Cancelar</button></div>
+        <p class="hint">Al generar se asigna el número, se guarda una copia fija del recibo, el auto pasa a "Señado" y se abre la impresión ("Guardar como PDF" o imprimir).</p>
+      </form>
+      <div class="previa">
+        <div class="previa-head"><span>Vista previa</span><span id="d-num"></span></div>
+        <div class="marco" id="d-marco"><iframe id="d-frame" title="Vista previa del documento" sandbox="allow-same-origin"></iframe><div class="vacio" id="d-vacio">Completá los datos para ver el recibo.</div></div>
+        <p class="estado-previa" id="d-estado"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Datos de la empresa ── -->
+  <form id="v-empresa" data-vista hidden>
+    <div class="row" style="justify-content:space-between"><div><h1>Datos de la empresa</h1><p class="hint">Se cargan una vez y van en todos los documentos.</p></div><button class="btn ghost sm" type="button" id="emp-back">← Volver</button></div>
+    <div class="form" id="emp-campos"></div>
     <div class="form">
-      <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
-      <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
-      <label class="full"><b>Versión</b><input id="f-ver" maxlength="80" placeholder="Ej. 1.6 Titanium 4x2"></label>
-      <label><b>Año</b><input id="f-year" type="number" min="1950" max="2100" required></label>
-      <label><b>Kilometraje</b><input id="f-km" type="number" min="0" required></label>
-      <label><b>Precio</b><span class="price"><select id="f-cur" aria-label="Moneda"><option>$</option><option>US$</option></select><input id="f-amount" type="number" min="0" required aria-label="Monto"></span></label>
-      <label><b>Combustible</b><input id="f-fuel" list="fuels"></label>
-      <label><b>Caja</b><input id="f-box" list="boxes"></label>
-      <label><b>Color</b><input id="f-color" maxlength="30"></label>
-      <label class="full"><b>Carrocería</b><input id="f-body" list="bodies" placeholder="Ej. SUV · 7 asientos"></label>
-      <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
-      <div class="full checks">
-        <label><input type="checkbox" id="f-visible"> Visible en la página</label>
-      </div>
       <div class="full">
-        <label><b>Fotos</b></label>
-        <div class="drop" id="drop" tabindex="0" role="button">Arrastrá las fotos acá o hacé clic para elegirlas</div>
-        <input type="file" id="file" accept="image/*" multiple hidden>
-        <p class="hint">★ elige la foto de portada (la que se ve en el listado). ← → cambian el orden. ✕ la quita.</p>
-        <div class="photos" id="photos"></div>
+        <label><b>Logo</b></label>
+        <div class="logo-box"><img id="emp-logo" alt="Logo actual"><div class="row"><button class="btn ghost sm" type="button" id="emp-logo-cambiar">Cambiar logo</button><button class="btn ghost sm" type="button" id="emp-logo-original" hidden>Volver al logo original</button></div></div>
+        <input type="file" id="emp-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
       </div>
+      <div class="full" id="emp-num"></div>
     </div>
-    <p class="err" id="e-err"></p>
-    <div class="row" style="justify-content:space-between">
-      <div class="row"><button class="btn" id="e-save">Guardar</button><button class="btn ghost" type="button" id="e-cancel">Cancelar</button></div>
-      <button class="btn danger" type="button" id="e-del">Eliminar publicación</button>
-    </div>
+    <p class="err" id="emp-err"></p>
+    <div class="row"><button class="btn" id="emp-save">Guardar</button></div>
   </form>
 </div>
 
@@ -129,15 +227,29 @@ label b{display:block;font-weight:700;font-size:.68rem;letter-spacing:.14em;colo
 <datalist id="bodies"><option>Hatchback<option>Sedán<option>SUV<option>Familiar<option>Pick-up<option>Utilitario<option>Monovolumen<option>Coupé</datalist>
 
 <div class="modal" id="modal" hidden><div>
-  <p id="m-text" style="margin-top:0"></p>
+  <p id="m-text"></p>
   <div class="row"><button class="btn danger" id="m-ok" type="button">Eliminar</button><button class="btn ghost" id="m-no" type="button">Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="modal-anular" hidden><div>
+  <h2 id="a-title"></h2>
+  <p class="hint">El documento conserva su número y queda marcado como anulado. No se borra.</p>
+  <label><b>Motivo</b><input id="a-motivo" maxlength="200" placeholder="Ej. El comprador desistió de la compra"></label>
+  <label class="check" id="a-liberar-wrap"><input type="checkbox" id="a-liberar" checked> Volver a poner el auto como disponible</label>
+  <p class="err" id="a-err"></p>
+  <div class="row"><button class="btn danger" id="a-ok" type="button">Anular</button><button class="btn ghost" id="a-no" type="button">Cancelar</button></div>
 </div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const miles = n => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const soloDigitos = v => String(v || "").replace(/\D/g, "");
+const fechaCorta = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
+const precioTxt = p => p ? `${p.moneda} ${miles(p.monto)}` : "";
 let cars = [];
+let tiposDoc = null;   // {comprador: [...], tipos: [...]} del servidor
 // ed.photos: {name} for files already saved, {data} for new ones. ed.cover: one of those objects, or a file name.
 let ed = null;
 
@@ -149,19 +261,25 @@ async function call(method, url, body){
   return data;
 }
 function show(v){ $("#v-file").hidden = v !== "file"; $("#v-login").hidden = v !== "login"; $("#v-app").hidden = v !== "app"; }
-function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2500); }
+function vista(id){
+  document.querySelectorAll("[data-vista]").forEach(el => el.hidden = el.id !== id);
+  $("#v-app").classList.toggle("ancho", id === "v-doc");
+  window.scrollTo(0, 0);
+}
+function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3200); }
 const srcOf = (slug, f) => f ? `img/${slug}/${f}` : "img/logo.png";
+async function cargarTipos(){ if (!tiposDoc) tiposDoc = await call("GET", "/api/documentos/tipos"); return tiposDoc; }
 
 // ── lista ──
-async function loadList(){
+async function loadList(mostrar = true){
   cars = await call("GET", "/api/cars");
   $("#brands").innerHTML = [...new Set(cars.map(c => c.brand))].map(b => `<option>${esc(b)}`).join("");
   $("#count").textContent = cars.length + " publicaciones. El orden de esta lista es el orden en la página.";
   $("#list").innerHTML = cars.map((c, i) => `
     <div class="item">
       <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
-      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.hidden ? '<span class="tag">Oculta</span>' : ""}</h2>
-        <p>${c.year} · ${c.km.toLocaleString("es-AR")} km · ${esc(c.price)} · ${c.photos.length} fotos</p></div>
+      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.estado === "senado" ? '<span class="tag">Señado</span>' : ""}${c.hidden ? '<span class="tag gris">Oculta</span>' : ""}</h2>
+        <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p></div>
       <div class="row">
         <button class="btn ghost sm" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
         <button class="btn ghost sm" data-act="down" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
@@ -169,7 +287,7 @@ async function loadList(){
         <button class="btn danger sm" data-act="del" data-i="${i}">Eliminar</button>
       </div>
     </div>`).join("");
-  $("#v-edit").hidden = true; $("#v-list").hidden = false;
+  if (mostrar) vista("v-list");
 }
 $("#list").addEventListener("click", async e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
@@ -185,7 +303,7 @@ $("#list").addEventListener("click", async e => {
   } catch (err) { toast(err.message); }
 });
 function askDelete(c){
-  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos.`;
+  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos. Sus recibos se conservan.`;
   $("#modal").hidden = false;
   $("#m-ok").onclick = async () => {
     $("#modal").hidden = true;
@@ -194,22 +312,30 @@ function askDelete(c){
 }
 $("#m-no").onclick = () => $("#modal").hidden = true;
 
-// ── editor ──
+// ── ficha del auto ──
 function openEditor(c){
-  const m = c && /^(US\$|\$)\s*([\d.]+)/.exec(c.price);
   ed = {slug: c ? c.slug : null, photos: c ? c.photos.map(name => ({name})) : [], cover: null};
   if (c) ed.cover = ed.photos.find(p => p.name === c.cover) || c.cover || null;
-  $("#e-title").textContent = c ? "Editar publicación" : "Nueva publicación";
+  $("#e-title").textContent = c ? `${c.brand} ${c.model} ${c.year}` : "Nueva publicación";
+  $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Señado" : ""}` : "El código se asigna al guardar.";
   $("#f-brand").value = c ? c.brand : ""; $("#f-model").value = c ? c.model : ""; $("#f-ver").value = c ? c.ver : "";
   $("#f-year").value = c ? c.year : ""; $("#f-km").value = c ? c.km : "";
-  $("#f-cur").value = m ? m[1] : "$"; $("#f-amount").value = m ? m[2].replace(/\./g, "") : "";
+  $("#f-cur").value = c && c.precio ? c.precio.moneda : "$"; $("#f-amount").value = c && c.precio ? miles(c.precio.monto) : "";
+  $("#f-dominio").value = c ? c.dominio : ""; $("#f-estado").value = c ? c.estado : "disponible";
   $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
   $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
   $("#f-hl").value = c ? c.hl.join("\n") : "";
   $("#f-visible").checked = c ? !c.hidden : true;
   $("#e-del").hidden = !c; $("#e-err").textContent = "";
   drawPhotos();
-  $("#v-list").hidden = true; $("#v-edit").hidden = false; window.scrollTo(0, 0);
+  $("#e-docs").hidden = !c;
+  if (c) cargarDocumentos(c).catch(err => $("#e-doc-list").innerHTML = `<p class="err">${esc(err.message)}</p>`);
+  vista("v-edit");
+}
+async function abrirAuto(slug){
+  await loadList(false);
+  const c = cars.find(x => x.slug === slug);
+  if (c) openEditor(c); else vista("v-list");
 }
 function drawPhotos(){
   const coverIsExtra = typeof ed.cover === "string";
@@ -262,28 +388,293 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith("image/"))); };
 
-$("#v-edit").addEventListener("submit", async e => {
+// Patente: mayúsculas, sin espacios ni guiones. Montos: separador de miles mientras se escribe.
+const normalizarDominio = v => String(v || "").toUpperCase().replace(/[\s.\-_]/g, "");
+const formatoMonto = input => { const d = soloDigitos(input.value).slice(0, 11); input.value = d ? miles(+d) : ""; };
+$("#f-dominio").addEventListener("input", e => { e.target.value = normalizarDominio(e.target.value); });
+$("#f-amount").addEventListener("input", e => formatoMonto(e.target));
+
+$("#e-form").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#e-save");
   const body = {
     brand: $("#f-brand").value, model: $("#f-model").value, ver: $("#f-ver").value,
     year: +$("#f-year").value, km: +$("#f-km").value,
-    price: $("#f-cur").value + " " + Number($("#f-amount").value).toLocaleString("es-AR"),
     fuel: $("#f-fuel").value, box: $("#f-box").value, color: $("#f-color").value, body: $("#f-body").value,
     hl: $("#f-hl").value.split("\n"), hidden: !$("#f-visible").checked,
+    dominio: $("#f-dominio").value, precio_moneda: $("#f-cur").value, precio_monto: soloDigitos($("#f-amount").value), estado: $("#f-estado").value,
     photos: ed.photos.map(p => p.name || {data: p.data}),
     cover: typeof ed.cover === "string" ? ed.cover : ed.cover ? {index: ed.photos.indexOf(ed.cover)} : null,
   };
   btn.disabled = true; btn.textContent = "Guardando…"; $("#e-err").textContent = "";
   try {
-    if (ed.slug) await call("PUT", "/api/cars/" + ed.slug, body); else await call("POST", "/api/cars", body);
-    toast("Guardado"); await loadList(); window.scrollTo(0, 0);
+    const car = ed.slug ? await call("PUT", "/api/cars/" + ed.slug, body) : await call("POST", "/api/cars", body);
+    toast(ed.slug ? "Guardado" : `Guardado con el código ${car.codigo}`); await loadList();
   } catch (err) { $("#e-err").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Guardar";
 });
 $("#e-back").onclick = $("#e-cancel").onclick = () => loadList().catch(err => toast(err.message));
 $("#e-del").onclick = () => askDelete(cars.find(c => c.slug === ed.slug));
 $("#new").onclick = () => openEditor(null);
+
+// ── documentos de un auto ──
+async function cargarDocumentos(c){
+  const {tipos} = await cargarTipos();
+  $("#e-doc-btns").innerHTML = tipos.map(t => `<button class="btn sm" type="button" data-nuevo-doc="${esc(t.id)}">Generar ${esc(t.nombre.toLowerCase())}</button>`).join("");
+  const docs = await call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug));
+  $("#e-doc-list").innerHTML = docs.length ? docs.map(d => `
+    <div class="doc ${d.estado === "anulado" ? "anulado" : ""}">
+      <div>
+        <strong>${esc(d.nombre)} N.º ${esc(d.numero)}</strong>${d.estado === "anulado" ? '<span class="tag rojo">Anulado</span>' : '<span class="tag">Vigente</span>'}
+        <p>${fechaCorta(d.fecha)} · ${esc(d.comprador)} · ${esc(d.resumen)}</p>
+        ${d.anulacion ? `<p>Anulado el ${fechaCorta(d.anulacion.fecha)}: ${esc(d.anulacion.motivo)}</p>` : ""}
+      </div>
+      <div class="row">
+        <a class="btn ghost sm" href="/api/documentos/${esc(d.tipo)}/${esc(d.numero)}?imprimir=1" target="_blank">Ver / imprimir</a>
+        ${d.estado === "anulado" ? "" : `<button class="btn danger sm" type="button" data-anular="${esc(d.tipo)}|${esc(d.numero)}">Anular</button>`}
+      </div>
+    </div>`).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
+}
+$("#e-doc-btns").addEventListener("click", e => { const b = e.target.closest("[data-nuevo-doc]"); if (b) abrirDocumento(b.dataset.nuevoDoc, cars.find(c => c.slug === ed.slug)).catch(err => toast(err.message)); });
+$("#e-doc-list").addEventListener("click", e => {
+  const b = e.target.closest("[data-anular]"); if (!b) return;
+  const [tipo, numero] = b.dataset.anular.split("|"), t = tiposDoc.tipos.find(x => x.id === tipo);
+  $("#a-title").textContent = `Anular ${t ? t.nombre.toLowerCase() : "documento"} N.º ${numero}`;
+  $("#a-motivo").value = ""; $("#a-err").textContent = ""; $("#a-liberar").checked = true;
+  $("#a-liberar-wrap").hidden = !(t && t.estadoAuto);
+  $("#modal-anular").hidden = false; $("#a-motivo").focus();
+  $("#a-ok").onclick = async () => {
+    try {
+      const r = await call("POST", `/api/documentos/${tipo}/${numero}/anular`, {motivo: $("#a-motivo").value, liberarAuto: $("#a-liberar").checked});
+      $("#modal-anular").hidden = true;
+      toast(`N.º ${numero} anulado.` + (r.liberado ? " El auto volvió a estar disponible." : ""));
+      await abrirAuto(ed.slug);
+    } catch (err) { $("#a-err").textContent = err.message; }
+  };
+});
+$("#a-no").onclick = () => $("#modal-anular").hidden = true;
+
+// ── generar un documento ──
+// El formulario se arma con los campos que define cada tipo de documento en el servidor (lib/tipos/).
+let doc = null;  // {tipo, auto, version, listo}
+function campoHtml(c, grupo){
+  const id = `d-${grupo}-${c.id}`, req = c.requerido ? " *" : "";
+  const cnt = c.max ? `<span class="cnt" data-cnt="${id}" data-max="${c.max}" ${c.lineas ? `data-lineas="${c.lineas}"` : ""}></span>` : "";
+  const ayuda = c.ayuda ? `<span class="hint">${esc(c.ayuda)}</span>` : "";
+  const extra = `<span class="hint" data-ayuda="${id}"></span>`;
+  let input;
+  switch (c.tipo) {
+    case "moneda": input = `<select id="${id}"><option value="$">Pesos ($)</option><option value="US$">Dólares (US$)</option></select>`; break;
+    case "monto": input = `<input id="${id}" inputmode="numeric" data-monto placeholder="0">`; break;
+    case "fecha": input = `<input id="${id}" type="date">`; break;
+    case "dni": input = `<input id="${id}" inputmode="numeric" maxlength="10" placeholder="Solo números">`; break;
+    case "telefono": input = `<input id="${id}" inputmode="tel" maxlength="${c.max}">`; break;
+    case "texto-largo": input = `<textarea id="${id}" maxlength="${c.max}" rows="${c.lineas || 4}" style="min-height:0"></textarea>`; break;
+    default: input = `<input id="${id}" maxlength="${c.max || 200}">`;
+  }
+  return `<label><b>${esc(c.etiqueta)}${req}</b>${input}${cnt}${ayuda}${extra}</label>`;
+}
+function actualizarContador(el){
+  const cnt = document.querySelector(`[data-cnt="${el.id}"]`); if (!cnt) return;
+  const max = +cnt.dataset.max, n = el.value.length, lineas = +cnt.dataset.lineas || 0;
+  const nl = lineas ? el.value.split("\n").length : 0;
+  const lleno = n >= max || (lineas && nl > lineas);
+  cnt.classList.toggle("lleno", !!lleno);
+  cnt.textContent = (lleno ? (n >= max ? `Llegaste al máximo: ${max} caracteres` : `Máximo ${lineas} renglones`) : `${n}/${max}`) + (lineas ? ` · ${nl}/${lineas} renglones` : "");
+}
+
+async function abrirDocumento(tipoId, car){
+  const {comprador, tipos} = await cargarTipos();
+  const t = tipos.find(x => x.id === tipoId);
+  doc = {tipo: t, auto: car, version: 0, listo: false};
+  $("#d-title").textContent = t.nombre;
+  $("#d-sub").textContent = `${car.brand} ${car.model} ${car.year} · Código ${car.codigo}`;
+  $("#d-auto").innerHTML = `<dt>Marca</dt><dd>${esc(car.brand)}</dd><dt>Modelo</dt><dd>${esc([car.model, car.ver].filter(Boolean).join(" "))}</dd><dt>Año</dt><dd>${car.year}</dd>` +
+    (car.dominio ? `<dt>Patente</dt><dd>${esc(car.dominio)}</dd>` : "");
+  $("#d-dom-wrap").hidden = !(t.pideDominio && !car.dominio); $("#d-dominio").value = "";
+  $("#d-comprador").innerHTML = comprador.map(c => campoHtml(c, "c")).join("");
+  $("#d-operacion").innerHTML = t.campos.map(c => campoHtml(c, "o")).join("");
+  $("#d-comp-hint").hidden = true; $("#d-dup").checked = false;
+  // Ayuda: el precio de referencia del auto (el campo arranca vacío; el precio pactado lo negocian).
+  const ayudaPrecio = document.querySelector('[data-ayuda="d-o-precio_total"]');
+  if (ayudaPrecio && car.precio) ayudaPrecio.textContent = `Precio de referencia: ${precioTxt(car.precio)}`;
+  const moneda = $("#d-o-moneda"); if (moneda && car.precio) moneda.value = car.precio.moneda;
+  document.querySelectorAll("#d-form [data-cnt]").forEach(c => actualizarContador($("#" + c.dataset.cnt)));
+  $("#d-frame").removeAttribute("srcdoc"); $("#d-vacio").hidden = false;
+  $("#d-err").innerHTML = ""; $("#d-estado").textContent = ""; $("#d-num").textContent = ""; $("#d-saldo").textContent = "";
+  $("#d-generar").disabled = true;
+  vista("v-doc"); ajustarMarco();
+  $("#d-c-dni").focus();
+}
+
+function leerFormulario(){
+  const {comprador} = tiposDoc, t = doc.tipo;
+  const val = (grupo, c) => { const el = $(`#d-${grupo}-${c.id}`); return c.tipo === "monto" || c.tipo === "dni" ? soloDigitos(el.value) : el.value; };
+  return {
+    auto: doc.auto.slug, dominio: $("#d-dominio").value, duplicado: $("#d-dup").checked,
+    comprador: Object.fromEntries(comprador.map(c => [c.id, val("c", c)])),
+    operacion: Object.fromEntries(t.campos.map(c => [c.id, val("o", c)])),
+  };
+}
+
+function mostrarSaldo(){
+  const p = $("#d-o-precio_total"), s = $("#d-o-monto_sena"), m = $("#d-o-moneda"), out = $("#d-saldo");
+  if (!p || !s) return;
+  const pv = +soloDigitos(p.value), sv = +soloDigitos(s.value);
+  if (!pv || !sv) { out.textContent = ""; return; }
+  out.innerHTML = sv >= pv ? '<span class="err">La seña tiene que ser menor que el precio pactado.</span>' : `Saldo a abonar: <b>${esc(m.value)} ${miles(pv - sv)}</b>`;
+}
+
+// Vista previa: el servidor arma el documento real; acá se revisa que entre en la hoja sin recortar nada.
+let previaTimer = null;
+function pedirPrevia(){
+  doc.version++; doc.listo = false; $("#d-generar").disabled = true;
+  $("#d-estado").textContent = "Actualizando la vista previa…"; $("#d-estado").className = "estado-previa hint";
+  clearTimeout(previaTimer); previaTimer = setTimeout(previa, 450);
+}
+async function previa(){
+  const v = doc.version;
+  let r;
+  try { r = await call("POST", `/api/documentos/${doc.tipo.id}/vista-previa`, leerFormulario()); }
+  catch (err) { if (v === doc.version) mostrarErrores([err.message]); return; }
+  if (v !== doc.version) return;
+  if (r.errores.length) {
+    mostrarErrores(r.errores);
+    $("#d-estado").textContent = "Completá los datos que faltan para ver el recibo."; return;
+  }
+  $("#d-num").textContent = `N.º ${r.numero} (se confirma al generar)`;
+  const frame = $("#d-frame");
+  await new Promise(res => { frame.onload = res; frame.srcdoc = r.html; });
+  $("#d-vacio").hidden = true; ajustarMarco();
+  const problemas = await medirHoja(frame);
+  if (v !== doc.version) return;
+  if (problemas.length) { mostrarErrores(problemas); $("#d-estado").textContent = "Corregí lo marcado: el recibo tiene que entrar completo en una hoja."; $("#d-estado").className = "estado-previa err"; return; }
+  mostrarErrores([]);
+  doc.listo = true; $("#d-generar").disabled = false;
+  $("#d-estado").textContent = "Listo para generar."; $("#d-estado").className = "estado-previa ok";
+}
+function mostrarErrores(lista){ $("#d-err").innerHTML = lista.map(e => `<li>${esc(e)}</li>`).join(""); }
+
+// Revisa que nada se corte: ni la hoja más alta que A4 ni textos más anchos que su lugar.
+async function medirHoja(frame){
+  const d = frame.contentDocument;
+  if (!d) return ["No se pudo revisar la vista previa."];
+  // Espera las tipografías (miden distinto que las de reemplazo). Sin requestAnimationFrame: en una pestaña
+  // en segundo plano no se dispara; leer scrollHeight ya obliga al navegador a calcular el diseño.
+  try { await Promise.race([d.fonts.ready, new Promise(r => setTimeout(r, 3000))]); } catch {}
+  await new Promise(r => setTimeout(r, 30));
+  const problemas = new Set();
+  for (const hoja of d.querySelectorAll(".hoja")) {
+    if (hoja.scrollHeight > hoja.clientHeight + 1) problemas.add("El recibo no entra en una hoja. Acortá las observaciones, el domicilio o el nombre.");
+    for (const el of hoja.querySelectorAll("*")) {
+      if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+        const campo = el.closest(".campo");
+        const zona = campo ? campo.querySelector("span").textContent : el.closest(".montos") ? "Montos" : el.closest(".obs") ? "Observaciones" : el.closest(".marca") ? "Datos de la empresa" : "Un texto";
+        problemas.add(`${zona}: el texto no entra en su lugar. Acortalo${zona === "Montos" ? "" : " o separá las palabras con espacios"}.`);
+      }
+    }
+  }
+  return [...problemas];
+}
+function ajustarMarco(){
+  const marco = $("#d-marco"), frame = $("#d-frame"), k = marco.clientWidth / 860;
+  frame.style.transform = `scale(${k})`;
+  const alto = frame.contentDocument && frame.contentDocument.documentElement ? frame.contentDocument.documentElement.scrollHeight : 1190;
+  frame.style.height = alto + "px";
+  marco.style.height = Math.round(alto * k) + "px";
+}
+addEventListener("resize", () => { if (!$("#v-doc").hidden) ajustarMarco(); });
+
+$("#d-form").addEventListener("input", e => {
+  const el = e.target;
+  if (el.matches("[data-monto]")) formatoMonto(el);
+  if (el.id === "d-dominio") el.value = normalizarDominio(el.value);
+  actualizarContador(el); mostrarSaldo();
+  if (el.id === "d-c-dni") buscarComprador(el.value);
+  pedirPrevia();
+});
+$("#d-form").addEventListener("change", e => { mostrarSaldo(); if (e.target.type === "checkbox" || e.target.tagName === "SELECT" || e.target.type === "date") pedirPrevia(); });
+
+// Si el DNI ya está guardado, se completan los demás datos del comprador.
+let ultimoDniBuscado = "";
+async function buscarComprador(v){
+  const dni = soloDigitos(v);
+  if (dni.length < 7 || dni === ultimoDniBuscado) return;
+  ultimoDniBuscado = dni;
+  try {
+    const {comprador: c} = await call("GET", "/api/compradores/" + dni);
+    if (!c || soloDigitos($("#d-c-dni").value) !== dni) return;
+    for (const k of ["nombre", "telefono", "domicilio", "localidad"]) { const el = $("#d-c-" + k); el.value = c[k] || ""; actualizarContador(el); }
+    $("#d-comp-hint").textContent = "Este comprador ya estaba cargado: se completaron sus datos. Revisalos por si cambió algo.";
+    $("#d-comp-hint").hidden = false;
+    pedirPrevia();
+  } catch {}
+}
+
+$("#d-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!doc.listo) return;
+  const btn = $("#d-generar"), v = doc.version;
+  // La pestaña se abre ya (con el clic) para que el navegador no la bloquee; después se carga el recibo.
+  const w = window.open("", "_blank");
+  if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">Generando el recibo…</p>');
+  btn.disabled = true; btn.textContent = "Generando…";
+  try {
+    const r = await call("POST", `/api/documentos/${doc.tipo.id}`, leerFormulario());
+    const url = `/api/documentos/${doc.tipo.id}/${r.numero}?imprimir=1`;
+    if (w) w.location.href = url; else window.open(url, "_blank");
+    toast(`${doc.tipo.nombre} N.º ${r.numero} generado.`);
+    await abrirAuto(doc.auto.slug);
+  } catch (err) {
+    if (w) w.close();
+    mostrarErrores([err.message]);
+    if (v === doc.version) btn.disabled = false;
+  }
+  btn.textContent = "Generar PDF";
+});
+$("#d-back").onclick = $("#d-cancel").onclick = () => abrirAuto(doc.auto.slug).catch(err => toast(err.message));
+
+// ── datos de la empresa ──
+let empresa = null, logoNuevo = null;
+async function abrirEmpresa(){
+  empresa = await call("GET", "/api/empresa");
+  const {tipos} = await cargarTipos();
+  logoNuevo = null;
+  $("#emp-campos").innerHTML = empresa.campos.map(c => `<label><b>${esc(c.etiqueta)}</b><input data-emp="${esc(c.id)}" maxlength="${c.max}" value="${esc(empresa.datos[c.id])}" required></label>`).join("");
+  $("#emp-logo").src = empresa.logo; $("#emp-logo-original").hidden = !empresa.logoPropio;
+  $("#emp-num").innerHTML = `<label><b>Numeración</b></label>` + tipos.map(t => { const n = empresa.numeracion[t.id]; return `
+    <div class="form3" style="align-items:end;margin-top:6px">
+      <div><b style="font-size:.9rem">${esc(t.nombre)}</b><p class="hint" data-num-prev="${esc(t.id)}"></p></div>
+      <label><b>Punto de venta</b><input type="number" min="1" max="9999" data-num-pv="${esc(t.id)}" value="${n.puntoVenta}"></label>
+      <label><b>Próximo número</b><input type="number" min="1" max="99999999" data-num-prox="${esc(t.id)}" value="${n.proximo}"></label>
+    </div>`; }).join("") + '<p class="hint">Para seguir la numeración de los recibos en papel, poné acá el próximo número que corresponde. No se puede volver a un número ya emitido.</p>';
+  previaNumeros(); $("#emp-err").textContent = "";
+  vista("v-empresa");
+}
+function previaNumeros(){
+  document.querySelectorAll("[data-num-prev]").forEach(p => {
+    const id = p.dataset.numPrev, pv = $(`[data-num-pv="${id}"]`).value, n = $(`[data-num-prox="${id}"]`).value;
+    p.textContent = `El próximo va a ser ${String(pv).padStart(4, "0")}-${String(n).padStart(8, "0")}`;
+  });
+}
+$("#emp-num").addEventListener("input", previaNumeros);
+$("#go-empresa").onclick = () => abrirEmpresa().catch(err => toast(err.message));
+$("#emp-back").onclick = () => loadList().catch(err => toast(err.message));
+$("#emp-logo-cambiar").onclick = () => $("#emp-logo-file").click();
+$("#emp-logo-file").onchange = e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const r = new FileReader(); r.onload = () => { logoNuevo = r.result; $("#emp-logo").src = logoNuevo; }; r.readAsDataURL(f);
+};
+$("#emp-logo-original").onclick = () => { logoNuevo = "defecto"; $("#emp-logo").src = "data:,"; $("#emp-logo").alt = "Se va a usar el logo original"; toast("Al guardar vuelve el logo original."); };
+$("#v-empresa").addEventListener("submit", async e => {
+  e.preventDefault();
+  const datos = {}; document.querySelectorAll("[data-emp]").forEach(i => datos[i.dataset.emp] = i.value);
+  const numeracion = {}; document.querySelectorAll("[data-num-pv]").forEach(i => { const id = i.dataset.numPv; numeracion[id] = {puntoVenta: +i.value, proximo: +$(`[data-num-prox="${id}"]`).value}; });
+  const body = {datos, numeracion};
+  if (logoNuevo === "defecto") body.logoDefecto = true; else if (logoNuevo) body.logo = {data: logoNuevo};
+  try { await call("PUT", "/api/empresa", body); toast("Datos de la empresa guardados"); await abrirEmpresa(); }
+  catch (err) { $("#emp-err").textContent = err.message; }
+});
 
 // ── sesión ──
 $("#v-login").addEventListener("submit", async e => {
