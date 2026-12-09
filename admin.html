@@ -39,7 +39,8 @@ ul.err{padding-left:1.2em}
 .login{max-width:360px;margin:12vh auto 0;padding:0 20px;display:grid;gap:16px}
 .login img{height:44px;width:auto}
 .list{display:grid;gap:10px;margin-top:24px}
-.item{display:grid;grid-template-columns:84px 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px}
+.item{display:grid;grid-template-columns:84px 1fr;gap:10px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px}
+.item>.row{grid-column:2;gap:6px}
 .item img{width:84px;height:63px;object-fit:cover;display:block;background:var(--panel-2)}
 .item h2{font-size:.95rem;font-weight:800;margin:0;text-transform:uppercase}
 .item p{margin:2px 0 0;color:var(--mute);font-size:.88rem}
@@ -144,10 +145,17 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   </div>
   <nav class="tabs" aria-label="Secciones">
     <button type="button" data-ir="v-list">Publicaciones</button>
+    <button type="button" data-ir="v-senas">Señas</button>
     <button type="button" data-ir="v-vendidos">Vendidos</button>
     <button type="button" data-ir="v-garantias">Garantías vigentes</button>
     <button type="button" data-ir="v-empresa">Datos de la empresa</button>
   </nav>
+
+  <!-- ── Señas vigentes ── -->
+  <section id="v-senas" data-vista hidden>
+    <h1>Señas</h1><p class="hint">Autos señados, con la transferencia más cercana primero. Cuando el comprador viene a pagar el total, generá desde acá el recibo de venta.</p>
+    <div class="list" id="senas-list"></div>
+  </section>
 
   <!-- ── Autos vendidos ── -->
   <section id="v-vendidos" data-vista hidden>
@@ -187,13 +195,14 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
           <div class="form3">
             <label><b>Patente</b><input id="f-dominio" maxlength="10" placeholder="AA000AA o AAA000" autocomplete="off" spellcheck="false"></label>
             <label><b>Precio de referencia</b><span class="price"><select id="f-cur" aria-label="Moneda"><option>$</option><option>US$</option></select><input id="f-amount" inputmode="numeric" aria-label="Monto" placeholder="Opcional"></span></label>
-            <label><b>Estado</b><select id="f-estado"><option value="disponible">Disponible</option><option value="senado">Señado (en la web: Reservado)</option></select></label>
           </div>
-          <p class="hint">En la web no se muestra el precio: aparece el botón "Consultar precio", que abre WhatsApp con el código del auto.</p>
+          <p class="hint">El precio no se publica: en la web está el botón "Consultar precio", que te llega por WhatsApp con el código del auto. Este precio es para vos: lo ves en la lista para responder esas consultas, y aparece como ayuda al hacer la seña.</p>
         </div>
-        <div class="full checks">
-          <label><input type="checkbox" id="f-visible"> Visible en la página</label>
-        </div>
+        <label class="full"><b>Estado en la web</b><select id="f-estado">
+          <option value="disponible">Disponible: se ve en la web</option>
+          <option value="senado">Reservado: se ve en la web con la etiqueta "Reservado"</option>
+          <option value="pausado">Pausado: no se ve en la web, pero queda guardado acá</option>
+        </select><span class="hint" id="f-estado-hint"></span></label>
         <div class="full">
           <label><b>Fotos</b></label>
           <div class="drop" id="drop" tabindex="0" role="button">Arrastrá las fotos acá o hacé clic para elegirlas</div>
@@ -273,6 +282,11 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <p class="err" id="a-err"></p>
   <div class="row"><button class="btn danger" id="a-ok" type="button">Anular</button><button class="btn ghost" id="a-no" type="button">Cancelar</button></div>
 </div></div>
+<div class="modal" id="modal-siguiente" hidden><div>
+  <h2>Venta registrada</h2>
+  <p id="s-text"></p>
+  <div class="row"><button class="btn" id="s-ok" type="button">Generar documentos de entrega</button><button class="btn ghost" id="s-no" type="button">Más tarde</button></div>
+</div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -285,6 +299,7 @@ const precioTxt = p => p ? `${p.moneda} ${miles(p.monto)}` : "";
 let cars = [];       // publicaciones (en la web)
 let vendidos = [];   // autos vendidos (fuera de la web)
 let tiposDoc = null; // {comprador, provincias, tipos} del servidor
+let seccionActual = "v-list"; // pestaña marcada (la ficha y los documentos quedan dentro de la sección de donde se vino)
 // ed.photos: {name} for files already saved, {data} for new ones. ed.cover: one of those objects, or a file name.
 let ed = null;
 
@@ -299,8 +314,8 @@ function show(v){ $("#v-file").hidden = v !== "file"; $("#v-login").hidden = v !
 function vista(id){
   document.querySelectorAll("[data-vista]").forEach(el => el.hidden = el.id !== id);
   $("#v-app").classList.toggle("ancho", id === "v-doc");
-  const seccion = id === "v-edit" || id === "v-doc" ? (ed && ed.vendido ? "v-vendidos" : "v-list") : id;
-  document.querySelectorAll("[data-ir]").forEach(b => b.setAttribute("aria-current", b.dataset.ir === seccion));
+  if (id !== "v-edit" && id !== "v-doc") seccionActual = id;
+  document.querySelectorAll("[data-ir]").forEach(b => b.setAttribute("aria-current", b.dataset.ir === seccionActual));
   window.scrollTo(0, 0);
 }
 function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3600); }
@@ -310,7 +325,7 @@ const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCort
 
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-ir]"); if (!b) return;
-  const ir = {"v-list": () => loadList(), "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-empresa": abrirEmpresa}[b.dataset.ir];
+  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-empresa": abrirEmpresa}[b.dataset.ir];
   ed = null; ir().catch(err => toast(err.message));
 });
 
@@ -322,12 +337,17 @@ async function loadList(mostrar = true){
   $("#list").innerHTML = cars.map((c, i) => `
     <div class="item">
       <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
-      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.estado === "senado" ? '<span class="tag">Señado</span>' : ""}${c.hidden ? '<span class="tag gris">Oculta</span>' : ""}</h2>
-        <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p></div>
+      <div><h2>${esc(c.brand)} ${esc(c.model)}${c.estado === "senado" ? '<span class="tag">Reservado</span>' : ""}${c.hidden ? '<span class="tag gris">Pausado</span>' : ""}</h2>
+        <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p>
+        ${c.sena ? `<p>Seña N.º ${esc(c.sena.numero)} del ${fechaCorta(c.sena.fecha)}</p>` : ""}</div>
       <div class="row">
         <button class="btn ghost sm" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
         <button class="btn ghost sm" data-act="down" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
-        <button class="btn sm" data-act="edit" data-i="${i}">Editar</button>
+        ${c.sena ? `<a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(c.sena.numero)}?imprimir=1" target="_blank">Ver seña</a>`
+          : `<button class="btn sm" data-act="doc" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
+        <button class="btn sm" data-act="doc" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
+        <button class="btn ghost sm" data-act="visible" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
+        <button class="btn ghost sm" data-act="edit" data-i="${i}">Editar</button>
         <button class="btn danger sm" data-act="del" data-i="${i}">Eliminar</button>
       </div>
     </div>`).join("");
@@ -339,6 +359,12 @@ $("#list").addEventListener("click", async e => {
   try {
     if (act === "edit") openEditor(c);
     if (act === "del") askDelete(c);
+    if (act === "doc") await abrirDocumento(b.dataset.tipo, c, "v-list");
+    if (act === "visible") {
+      await call("POST", `/api/cars/${c.slug}/visible`, {visible: !!c.hidden});
+      toast(c.hidden ? `${c.brand} ${c.model} se volvió a publicar.` : `${c.brand} ${c.model} quedó pausado: no se ve en la web.`);
+      await loadList();
+    }
     if (act === "up" || act === "down") {
       const j = act === "up" ? i - 1 : i + 1, slugs = cars.map(x => x.slug);
       [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
@@ -365,11 +391,49 @@ async function abrirVendidos(){
       <div><h2>${esc(c.brand)} ${esc(c.model)} ${c.year}</h2>
         <p>Código ${c.codigo}${c.dominio ? " · " + esc(c.dominio) : ""}${c.venta ? ` · Vendido a ${esc(c.venta.comprador)} el ${fechaCorta(c.venta.fecha)}` : ""}</p>
         <p>${c.entrega ? `Entregado el ${fechaCorta(c.entrega.fecha)} · ${esc(textoGarantia(c.garantia))}` : "Falta generar los documentos de entrega"}</p></div>
-      <div class="row"><button class="btn sm" data-vend="${i}">Abrir</button></div>
+      <div class="row">
+        ${c.venta ? `<a class="btn ghost sm" href="/api/documentos/recibo-venta/${esc(c.venta.numero)}?imprimir=1" target="_blank">Ver recibo de venta</a>` : ""}
+        ${c.entrega ? `<a class="btn ghost sm" href="/api/documentos/entrega/${esc(c.entrega.documento)}?imprimir=1" target="_blank">Ver documentos de entrega</a>`
+          : c.venta ? `<button class="btn sm" data-vend-entrega="${i}">Documentos de entrega</button>` : ""}
+        <button class="btn ghost sm" data-vend="${i}">Abrir</button>
+      </div>
     </div>`).join("") : '<p class="hint">Todavía no hay autos vendidos.</p>';
   ed = null; vista("v-vendidos");
 }
-$("#vend-list").addEventListener("click", e => { const b = e.target.closest("[data-vend]"); if (b) openEditor(vendidos[+b.dataset.vend]); });
+$("#vend-list").addEventListener("click", e => {
+  const b = e.target.closest("[data-vend]"), en = e.target.closest("[data-vend-entrega]");
+  if (b) openEditor(vendidos[+b.dataset.vend]);
+  if (en) abrirDocumento("entrega", vendidos[+en.dataset.vendEntrega], "v-vendidos").catch(err => toast(err.message));
+});
+
+// ── señas vigentes ──
+let senas = [];
+async function abrirSenas(){
+  senas = await call("GET", "/api/senas");
+  const hoy = new Date().toLocaleDateString("en-CA", {timeZone: "America/Argentina/Buenos_Aires"});
+  $("#senas-list").innerHTML = senas.length ? senas.map((s, i) => {
+    const c = s.auto, tr = s.transferencia;
+    const cuando = !tr ? "Sin fecha de transferencia" : `Transferencia: ${fechaCorta(tr)}${tr === hoy ? ' <span class="tag">Hoy</span>' : tr < hoy ? ' <span class="tag rojo">Ya pasó</span>' : ""}`;
+    return `
+    <div class="item">
+      <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
+      <div><h2>${esc(c.brand)} ${esc(c.model)} ${c.year}</h2>
+        <p>Código ${c.codigo}${c.dominio ? " · " + esc(c.dominio) : ""} · Seña N.º ${esc(s.numero)} del ${fechaCorta(s.fecha)}</p>
+        <p><b>${esc(s.comprador.nombre)}</b> · DNI ${esc(miles(+s.comprador.dni))}${s.comprador.telefono ? " · Tel. " + esc(s.comprador.telefono) : ""}</p>
+        <p>Seña ${esc(s.moneda)} ${miles(s.sena)} sobre ${esc(s.moneda)} ${miles(s.precio)} · <b>Saldo ${esc(s.moneda)} ${miles(s.saldo)}</b> · ${cuando}</p></div>
+      <div class="row">
+        <button class="btn sm" data-sena-venta="${i}">Recibo de venta</button>
+        <a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(s.numero)}?imprimir=1" target="_blank">Ver seña</a>
+        <button class="btn ghost sm" data-sena-auto="${i}">Abrir</button>
+      </div>
+    </div>`; }).join("") : '<p class="hint">No hay señas vigentes. Cuando generes un recibo de seña, el auto aparece acá.</p>';
+  ed = null; vista("v-senas");
+}
+$("#senas-list").addEventListener("click", e => {
+  const v = e.target.closest("[data-sena-venta]"), a = e.target.closest("[data-sena-auto]");
+  if (v) abrirDocumento("recibo-venta", senas[+v.dataset.senaVenta].auto, "v-senas").catch(err => toast(err.message));
+  if (a) { seccionActual = "v-senas"; openEditor(senas[+a.dataset.senaAuto].auto); }
+});
 
 async function abrirGarantias(){
   const lista = await call("GET", "/api/garantias");
@@ -388,22 +452,29 @@ function openEditor(c){
   ed = {slug: c ? c.slug : null, vendido: !!(c && c.vendido), photos: c ? c.photos.map(name => ({name})) : [], cover: null};
   if (c) ed.cover = ed.photos.find(p => p.name === c.cover) || c.cover || null;
   $("#e-title").textContent = c ? `${c.brand} ${c.model} ${c.year}` : "Nueva publicación";
-  $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Señado" : ""}${c.vendido ? " · Vendido (no se muestra en la web)" : ""}` : "El código se asigna al guardar.";
+  $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Reservado" : ""}${c.hidden ? " · Pausado" : ""}${c.vendido ? " · Vendido (no se muestra en la web)" : ""}` : "El código se asigna al guardar.";
   const g = $("#e-garantia");
   g.hidden = !(c && c.garantia); if (c && c.garantia) { g.textContent = textoGarantia(c.garantia); g.className = "garantia " + (c.garantia.vigente ? "vigente" : "vencida"); }
   $("#f-brand").value = c ? c.brand : ""; $("#f-model").value = c ? c.model : ""; $("#f-ver").value = c ? c.ver : "";
   $("#f-year").value = c ? c.year : ""; $("#f-km").value = c ? c.km : "";
   $("#f-cur").value = c && c.precio ? c.precio.moneda : "$"; $("#f-amount").value = c && c.precio ? miles(c.precio.monto) : "";
   $("#f-dominio").value = c ? c.dominio : "";
-  const est = $("#f-estado");
+  // Estado en la web: Disponible, Reservado o Pausado. La seña y la venta lo cambian solas.
+  const est = $("#f-estado"), estHint = $("#f-estado-hint");
   est.querySelector('option[value="vendido"]')?.remove();
-  if (ed.vendido) { est.insertAdjacentHTML("beforeend", '<option value="vendido">Vendido</option>'); est.value = "vendido"; est.disabled = true; }
-  else { est.disabled = false; est.value = c ? c.estado : "disponible"; }
+  est.querySelector('option[value="disponible"]').disabled = !!(c && c.sena);
+  ed.estadoBase = c ? c.estado : "disponible";
+  if (ed.vendido) {
+    est.insertAdjacentHTML("beforeend", '<option value="vendido">Vendido: no se ve en la web</option>'); est.value = "vendido"; est.disabled = true;
+    estHint.textContent = "Si se anula el recibo de venta, el auto vuelve a la web con el mismo código.";
+  } else {
+    est.disabled = false; est.value = c && c.hidden ? "pausado" : (c ? c.estado : "disponible");
+    estHint.textContent = c && c.sena ? `Tiene la seña N.º ${c.sena.numero} vigente: queda reservado (o pausado) hasta que se venda o se anule la seña.`
+      : "Al generar el recibo de seña pasa solo a Reservado, y al generar el de venta sale de la web y pasa a Vendidos.";
+  }
   $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
   $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
   $("#f-hl").value = c ? c.hl.join("\n") : "";
-  $("#f-visible").checked = c ? !c.hidden : true;
-  $("#f-visible").closest(".checks").hidden = ed.vendido;
   $("#e-del").hidden = !c || ed.vendido; $("#e-err").textContent = "";
   drawPhotos();
   $("#e-docs").hidden = !c;
@@ -482,8 +553,11 @@ $("#e-form").addEventListener("submit", async e => {
     brand: $("#f-brand").value, model: $("#f-model").value, ver: $("#f-ver").value,
     year: +$("#f-year").value, km: +$("#f-km").value,
     fuel: $("#f-fuel").value, box: $("#f-box").value, color: $("#f-color").value, body: $("#f-body").value,
-    hl: $("#f-hl").value.split("\n"), hidden: !$("#f-visible").checked,
-    dominio: $("#f-dominio").value, precio_moneda: $("#f-cur").value, precio_monto: soloDigitos($("#f-amount").value), estado: $("#f-estado").value,
+    hl: $("#f-hl").value.split("\n"),
+    // "Pausado" no se ve en la web pero conserva si está reservado (ej. con una seña vigente).
+    hidden: $("#f-estado").value === "pausado",
+    estado: $("#f-estado").value === "pausado" ? ed.estadoBase : $("#f-estado").value,
+    dominio: $("#f-dominio").value, precio_moneda: $("#f-cur").value, precio_monto: soloDigitos($("#f-amount").value),
     photos: ed.photos.map(p => p.name || {data: p.data}),
     cover: typeof ed.cover === "string" ? ed.cover : ed.cover ? {index: ed.photos.indexOf(ed.cover)} : null,
   };
@@ -491,11 +565,16 @@ $("#e-form").addEventListener("submit", async e => {
   try {
     const car = ed.slug ? await call("PUT", "/api/cars/" + ed.slug, body) : await call("POST", "/api/cars", body);
     toast(ed.slug ? "Guardado" : `Guardado con el código ${car.codigo}`);
-    if (ed.vendido) await abrirVendidos(); else await loadList();
+    await irA(seccionActual);
   } catch (err) { $("#e-err").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Guardar";
 });
-const volverDeFicha = () => (ed && ed.vendido ? abrirVendidos() : loadList()).catch(err => toast(err.message));
+// Vuelve a una sección del panel (o a la ficha de un auto), con los datos actualizados.
+function irA(seccion, slug){
+  if (seccion === "v-edit") return abrirAuto(slug);
+  return ({"v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias}[seccion] || (() => loadList()))();
+}
+const volverDeFicha = () => irA(seccionActual).catch(err => toast(err.message));
 $("#e-back").onclick = $("#e-cancel").onclick = volverDeFicha;
 $("#e-del").onclick = () => askDelete(cars.find(c => c.slug === ed.slug));
 $("#new").onclick = () => openEditor(null);
@@ -523,7 +602,7 @@ async function cargarDocumentos(c){
 }
 $("#e-doc-btns").addEventListener("click", e => {
   const b = e.target.closest("[data-nuevo-doc]"); if (!b || b.disabled) return;
-  abrirDocumento(b.dataset.nuevoDoc, [...cars, ...vendidos].find(c => c.slug === ed.slug)).catch(err => toast(err.message));
+  abrirDocumento(b.dataset.nuevoDoc, [...cars, ...vendidos].find(c => c.slug === ed.slug), "v-edit").catch(err => toast(err.message));
 });
 $("#e-doc-list").addEventListener("click", e => {
   const b = e.target.closest("[data-anular]"); if (!b) return;
@@ -580,12 +659,14 @@ const AYUDA_GENERAR = {
   "entrega": "Al generar se guarda una copia fija (dos ejemplares de la declaración y la garantía), queda registrada la entrega y la garantía de 90 días, y se abre la impresión.",
 };
 
-async function abrirDocumento(tipoId, car){
+// origen: a dónde volver al terminar (la ficha del auto, Publicaciones, Señas o Vendidos).
+async function abrirDocumento(tipoId, car, origen = "v-edit"){
   const {comprador, tipos} = await cargarTipos();
   const t = tipos.find(x => x.id === tipoId);
   const pre = await call("GET", `/api/documentos/${tipoId}/prellenado?auto=${encodeURIComponent(car.slug)}`);
   if (pre.bloqueo) { toast(pre.bloqueo); return; }
-  doc = {tipo: t, auto: car, version: 0, listo: false};
+  doc = {tipo: t, auto: car, version: 0, listo: false, origen};
+  $("#d-back").textContent = origen === "v-edit" ? "← Volver al auto" : "← Volver";
   $("#d-title").textContent = t.nombre;
   $("#d-sub").textContent = `${car.brand} ${car.model} ${car.year} · Código ${car.codigo}`;
   $("#d-auto").innerHTML = `<dt>Marca</dt><dd>${esc(car.brand)}</dd><dt>Modelo</dt><dd>${esc([car.model, car.ver].filter(Boolean).join(" "))}</dd><dt>Año</dt><dd>${car.year}</dd>` +
@@ -728,7 +809,8 @@ $("#d-form").addEventListener("submit", async e => {
     const url = `/api/documentos/${doc.tipo.id}/${r.numero}?imprimir=1`;
     if (w) w.location.href = url; else window.open(url, "_blank");
     toast(`${doc.tipo.nombre}${doc.tipo.numeroInterno ? "" : " N.º " + r.numero} generado.`);
-    await abrirAuto(doc.auto.slug);
+    if (doc.tipo.id === "recibo-venta") await despuesDeVenta(doc.auto.slug, r.numero);
+    else await irA(doc.origen, doc.auto.slug);
   } catch (err) {
     if (w) w.close();
     mostrarErrores([err.message]);
@@ -736,7 +818,18 @@ $("#d-form").addEventListener("submit", async e => {
   }
   btn.textContent = "Generar PDF";
 });
-$("#d-back").onclick = $("#d-cancel").onclick = () => abrirAuto(doc.auto.slug).catch(err => toast(err.message));
+$("#d-back").onclick = $("#d-cancel").onclick = () => irA(doc.origen, doc.auto.slug).catch(err => toast(err.message));
+
+// Después de la venta, el auto ya está en Vendidos: se ofrecen los documentos de entrega.
+async function despuesDeVenta(slug, numero){
+  await abrirVendidos();
+  const car = vendidos.find(c => c.slug === slug);
+  if (!car) return;
+  $("#s-text").textContent = `Recibo de venta N.º ${numero} generado. El ${car.brand} ${car.model} ya no se ve en la web y pasó a Vendidos. ¿Generás ahora los documentos de entrega (declaración de indemnidad y garantía)?`;
+  $("#modal-siguiente").hidden = false;
+  $("#s-ok").onclick = () => { $("#modal-siguiente").hidden = true; abrirDocumento("entrega", car, "v-vendidos").catch(err => toast(err.message)); };
+  $("#s-no").onclick = () => { $("#modal-siguiente").hidden = true; };
+}
 
 // ── datos de la empresa ──
 let empresa = null, logosNuevos = {}, logoEligiendo = null;

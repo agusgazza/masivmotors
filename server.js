@@ -86,6 +86,13 @@ function conPrivados(c, priv, vendido = false) {
   return { ...c, dominio: p.dominio || "", precio: p.precio || null, entrega: p.entrega || null, garantia, vendido };
 }
 
+// Seña vigente de cada auto: {slug: {numero, fecha}}.
+function senasVigentes() {
+  const out = {};
+  for (const d of documentos.listar("")) if (d.tipo === "recibo-sena" && d.estado === "vigente") out[d.slug] = { numero: d.numero, fecha: d.fecha };
+  return out;
+}
+
 // ── Autos vendidos: salen de data/cars.js (público) y pasan a data/privado/vendidos.json ──
 const leerVendidos = () => almacen.leer("vendidos.json", []);
 const escribirVendidos = v => almacen.escribir("vendidos.json", v);
@@ -329,8 +336,33 @@ async function api(req, res, route, url) {
 
   // ── Publicaciones ──
   if (route === "/api/cars" && method === "GET") {
-    const priv = leerPrivados();
-    return send(res, 200, readCars().map(c => conPrivados(c, priv)));
+    const priv = leerPrivados(), senas = senasVigentes();
+    return send(res, 200, readCars().map(c => ({ ...conPrivados(c, priv), sena: senas[c.slug] || null })));
+  }
+
+  // Pausar o volver a publicar un auto (sigue en el panel; solo deja de verse en la web).
+  const mv = /^\/api\/cars\/([a-z0-9-]+)\/visible$/.exec(route);
+  if (mv && method === "POST") {
+    const body = await readJson(req);
+    const cars = readCars(), c = cars.find(x => x.slug === mv[1]);
+    if (!c) throw httpError(404, "Esa publicación ya no está en la web (puede que esté vendida).");
+    c.hidden = !body.visible;
+    writeCars(cars);
+    return send(res, 200, { ok: true, hidden: c.hidden });
+  }
+
+  // Autos señados: la seña vigente de cada uno, con el comprador y los montos. La transferencia más cercana, primero.
+  if (route === "/api/senas" && method === "GET") {
+    const priv = leerPrivados(), cars = readCars();
+    const lista = documentos.listar("").filter(d => d.tipo === "recibo-sena" && d.estado === "vigente").map(d => {
+      const car = cars.find(c => c.slug === d.slug);
+      if (!car) return null;
+      const { comprador, operacion: op } = documentos.obtener("recibo-sena", d.numero).doc;
+      return { numero: d.numero, fecha: d.fecha, auto: conPrivados(car, priv), comprador, moneda: op.moneda,
+        sena: op.monto_sena, precio: op.precio_total, saldo: op.precio_total - op.monto_sena, transferencia: op.fecha_transferencia || "" };
+    }).filter(Boolean);
+    lista.sort((a, b) => (a.transferencia || "9999").localeCompare(b.transferencia || "9999") || a.fecha.localeCompare(b.fecha));
+    return send(res, 200, lista);
   }
 
   if (route === "/api/cars" && method === "POST") {
@@ -374,6 +406,8 @@ async function api(req, res, route, url) {
       const priv = leerPrivados();
       const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
       if (!vendido) validarDominio(dominio, m[1], cars, priv);
+      // Con una seña vigente el auto sigue reservado: para volver a disponible hay que anular la seña.
+      if (!vendido && fields.estado === "disponible" && senasVigentes()[m[1]]) fields.estado = "senado";
       else if (dominio && !DOMINIO.test(dominio)) throw httpError(400, `La patente "${dominio}" no es válida: tiene que ser AAA000 o AA000AA.`);
       const anterior = vendido ? vendidos[iv] : cars[idx];
       const car = { slug: m[1], codigo: anterior.codigo, ...fields, ...savePhotos(m[1], body.photos, body.cover, anterior) };

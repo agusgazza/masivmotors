@@ -59,11 +59,18 @@ Cada auto tiene un código público que se asigna solo al crearlo. Nunca se reut
 
 ## Documentos: seña, venta y entrega
 
-Todos se generan desde la ficha del auto, con vista previa. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo. Al generar se asigna el número, se guarda una copia fija (que no cambia aunque después se edite el auto o la empresa) y se abre la impresión: "Guardar como PDF" o imprimir.
+Se generan con los botones de cada auto en las listas del panel (**Publicaciones**, **Señas** y **Vendidos**) o desde su ficha, con vista previa. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo. Al generar se asigna el número, se guarda una copia fija (que no cambia aunque después se edite el auto o la empresa) y se abre la impresión: "Guardar como PDF" o imprimir.
 
 1. **Recibo de seña.** Se carga el comprador (con el DNI se completan solos los datos de uno ya cargado) y la operación. Si el auto no tiene patente, se pide ahí y queda guardada. El auto pasa a "Señado" (en la web, "Reservado"). Hay una sola seña vigente por auto: para hacer otra, primero se anula la anterior.
 2. **Recibo de venta.** Si el auto tiene seña vigente, trae el comprador y la moneda de la seña y muestra el saldo pendiente; el monto lo completás vos. Al generarlo, la seña queda "aplicada" y el auto pasa a "Vendido": sale de la web y aparece en la pestaña **Vendidos**.
 3. **Documentos de entrega** (solo autos vendidos). Un documento de tres hojas: la declaración de indemnidad dos veces (ejemplar 1 y 2 de 2) y la garantía. Trae el comprador del recibo de venta; si corregís algo, se guarda en el comprador. Queda registrada la entrega y la garantía de 90 días corridos.
+
+La pestaña **Señas** muestra los autos señados con el comprador, la seña, el saldo y la fecha de transferencia (la más cercana primero). Desde ahí se genera el recibo de venta cuando el comprador paga el total; al terminar, el panel ofrece generar en el momento los documentos de entrega.
+
+**Estado en la web.** Cada auto está Disponible, Reservado o Pausado:
+- la seña lo pasa solo a **Reservado**, y la venta lo saca de la web y lo pasa a **Vendidos** (no se borra: si se anula la venta, vuelve);
+- **Pausado** lo saca de la web pero lo deja en el panel. Se pone o se saca con el botón "Pausar" / "Volver a publicar" de la lista, o en "Estado en la web" de la ficha;
+- con una seña vigente no se puede volver a Disponible a mano: hay que anular la seña.
 
 La pestaña **Garantías vigentes** muestra las garantías que todavía valen, primero la que vence antes. En la ficha de cada auto vendido se ve si la garantía está vigente o vencida.
 

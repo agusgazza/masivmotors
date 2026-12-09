@@ -159,6 +159,34 @@ test("recibo de seña: si el auto no tiene patente la pide y la guarda en el aut
   assert.equal(priv("compradores.json")["30123456"].provincia, "Buenos Aires", "la provincia se guarda en el comprador");
 });
 
+test("señas: lista de señas vigentes con comprador, montos y saldo, y la seña en la lista de autos", async () => {
+  const lista = (await api("GET", "/api/senas")).json;
+  const gol = lista.find(s => s.auto.slug === GOL);
+  assert.equal(gol.numero, "0001-00000124");
+  assert.equal(gol.comprador.nombre, "Lucía Fernández");
+  assert.deepEqual([gol.moneda, gol.sena, gol.precio, gol.saldo, gol.transferencia], ["US$", 200, 5000, 4800, "2026-12-16"]);
+  assert.ok(lista.every(s => s.auto.estado === "senado"));
+  assert.ok(!lista.some(s => s.numero === VIEJO), "la seña de un auto que ya no está no aparece");
+  const tr = lista.map(s => s.transferencia || "9999");
+  assert.deepEqual(tr, [...tr].sort(), "la transferencia más cercana primero");
+  const cars = (await api("GET", "/api/cars")).json;
+  assert.equal(cars.find(c => c.slug === GOL).sena.numero, "0001-00000124");
+  assert.equal(cars.find(c => c.slug === JOURNEY).sena, null);
+});
+
+test("estado: con seña vigente no vuelve a disponible a mano; pausar y volver a publicar", async () => {
+  const gol = (await api("GET", "/api/cars")).json.find(c => c.slug === GOL);
+  let r = await api("PUT", "/api/cars/" + GOL, { ...gol, estado: "disponible", precio_moneda: "$", precio_monto: "5000000", photos: [], cover: "" });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.estado, "senado");
+  r = await api("POST", `/api/cars/${GOL}/visible`, { visible: false });
+  assert.equal(r.status, 200, r.text);
+  const pausado = leerCars().find(c => c.slug === GOL);
+  assert.equal(pausado.hidden, true); assert.equal(pausado.estado, "senado", "pausado conserva el reservado");
+  assert.equal((await api("POST", `/api/cars/${GOL}/visible`, { visible: true })).status, 200);
+  assert.equal(leerCars().find(c => c.slug === GOL).hidden, false);
+  assert.equal((await api("POST", "/api/cars/no-existe/visible", { visible: true })).status, 404);
+});
+
 // ── Recibo de venta ──────────────────────────────────────────────────────────
 test("recibo de venta: con seña vigente precompleta comprador y moneda, y muestra el saldo", async () => {
   const p = (await api("GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL)).json;
@@ -393,7 +421,7 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);
   }
   const anon = cliente(srv.base);
-  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
+  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
     ["GET", "/api/compradores/30123456"], ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL],
     ["POST", "/api/documentos/recibo-venta"], ["POST", "/api/documentos/entrega/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
     const r = await anon(m, ruta, m === "POST" ? sena(GOL) : undefined);
