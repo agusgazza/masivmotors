@@ -202,7 +202,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Consultas de permuta de la web ── -->
   <section id="v-permutas" data-vista hidden>
     <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <div><h1>Permutas</h1><p class="hint">Lo que la gente manda desde el formulario de permutas de la web. Las más nuevas primero.</p></div>
+      <div><h1>Permutas</h1><p class="hint">Los pedidos de cotización que manda la gente desde la web ("Permutar"): para permutar su auto o vendérselo a la agencia. Los más nuevos primero.</p></div>
       <label class="perm-filtro">Mostrar<select id="perm-filtro"><option value="abiertas">Nuevas y contactadas</option><option value="nueva">Nuevas</option><option value="contactado">Contactadas</option><option value="cerrada">Cerradas</option><option value="">Todas</option></select></label>
     </div>
     <div class="list" id="perm-list"></div>
@@ -472,13 +472,13 @@ function pintarPermutas(){
   const fila = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "";
   $("#perm-list").innerHTML = lista.length ? lista.map(p => {
     const v = p.vehiculo, b = p.busca, c = p.contacto, auto = `${v.marca} ${v.modelo} ${v.anio}`;
-    const msj = `Hola ${c.nombre.split(" ")[0]}! Te escribimos de Masiv Motors por la permuta de tu ${auto}.`;
+    const msj = `Hola ${c.nombre.split(" ")[0]}! Te escribimos de Masiv Motors por la cotización de tu ${auto}.`;
     return `<article class="perm ${p.estado}" data-id="${esc(p.id)}">
       <div class="fotos">${p.fotos.map(n => `<a href="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" target="_blank" rel="noopener"><img src="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" alt="" loading="lazy"></a>`).join("")}</div>
       <div><h2>${esc(auto)} · ${miles(v.km)} km${p.estado === "nueva" ? ' <span class="tag rojo">Nueva</span>' : ""}</h2><p class="hint">Recibida el ${fecha(p.creado)}</p></div>
       <div class="cols">
         <dl>${fila("Versión", v.version)}${fila("Combustible", v.combustible)}${fila("Caja", v.caja)}${fila("Color", v.color)}${fila("Estado", v.estado)}${fila("Dueños", v.duenos)}${fila("A su nombre", v.titular)}${fila("VTV", v.vtv)}${fila("Detalles", v.detalles)}</dl>
-        <dl>${fila("Busca", b.tipo)}${fila("Qué quiere", b.texto)}${fila("Puede sumar", b.suma)}${!b.tipo && !b.texto && !b.suma ? "<dt>Busca</dt><dd>No lo indicó</dd>" : ""}</dl>
+        <dl><dt>Quiere</dt><dd><b>${esc(b.objetivo || "No lo indicó")}</b></dd>${fila("Busca", b.tipo)}${fila("Qué le gustaría", b.texto)}${fila("Puede sumar", b.suma)}</dl>
         <dl><dt>Nombre</dt><dd><b>${esc(c.nombre)}</b></dd>${fila("WhatsApp", c.telefono)}${c.email ? `<dt>Email</dt><dd><a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a></dd>` : ""}</dl>
       </div>
       <div class="pie">
@@ -489,7 +489,7 @@ function pintarPermutas(){
           <button class="btn danger sm" type="button" data-del-perm>Eliminar</button>
         </div>
       </div>
-    </article>`; }).join("") : `<p class="hint">${permutas.length ? "No hay consultas con ese filtro." : "Todavía no llegó ninguna consulta de permuta. Cuando alguien complete el formulario de la web, aparece acá."}</p>`;
+    </article>`; }).join("") : `<p class="hint">${permutas.length ? "No hay pedidos con ese filtro." : "Todavía no llegó ningún pedido de cotización. Cuando alguien complete el formulario de la web, aparece acá."}</p>`;
 }
 $("#perm-filtro").addEventListener("change", pintarPermutas);
 async function guardarPermuta(id, cambios){

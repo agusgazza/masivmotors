@@ -351,6 +351,9 @@ main>section[id]{scroll-margin-top:64px}
 .thumbs button{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(9,9,10,.8);color:var(--paper);cursor:pointer;font-size:1rem;line-height:1}
 .thumbs .add{display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;color:var(--mute);font-size:1.6rem;cursor:pointer;aspect-ratio:1}
 .pchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pchips.bad{outline:1px solid #ff6b65;outline-offset:6px;border-radius:12px}
+.psub{font-size:.85rem;color:var(--mute);margin:8px 0 8px}
+#p-busca[hidden]{display:none}
 .trap{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
 .perr{color:#ff6b65;min-height:1.4em;margin:0 0 10px;font-size:.92rem}
 .psend{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
@@ -371,7 +374,7 @@ main>section[id]{scroll-margin-top:64px}
     <nav class="nav" aria-label="Principal">
       <a href="#stock">Stock</a>
       <a href="#financiacion">Financiación</a>
-      <a href="#permutas">Permutas</a>
+      <a href="#permutas">Permutar</a>
       <a href="#visitanos">Visitanos</a>
       <a class="btn" data-wa="Hola! Quería hacer una consulta." href="#visitanos" target="_blank" rel="noopener">WhatsApp</a>
     </nav>
@@ -398,7 +401,7 @@ main>section[id]{scroll-margin-top:64px}
       <div class="head rv">
         <div>
           <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;Stock disponible</div>
-          <h2 class="display">En el salón hoy</h2>
+          <h2 class="display">En la agencia hoy</h2>
         </div>
         <p id="stock-note"></p>
       </div>
@@ -422,7 +425,7 @@ main>section[id]{scroll-margin-top:64px}
         <p>Trabajamos con crédito personal del Banco Nación. Las cuotas son fijas y el auto no queda prendado.</p>
       </div>
       <ol class="steps rv">
-        <li><h3>Nos pasás tu DNI</h3><p>Por WhatsApp o en el salón. No hace falta recibo de sueldo ni presentar papeles.</p></li>
+        <li><h3>Nos pasás tu DNI</h3><p>Por WhatsApp o en la agencia. No hace falta recibo de sueldo ni presentar papeles.</p></li>
         <li><h3>Simulamos el crédito</h3><p>En unos minutos sabés cuánto te presta el banco y cómo quedan las cuotas. Consultar no te compromete a nada.</p></li>
         <li><h3>Retirás tu auto</h3><p>Si el crédito cubre el total, no ponés anticipo. Si cubre una parte, completás con efectivo o entregando tu usado.</p></li>
       </ol>
@@ -434,15 +437,15 @@ main>section[id]{scroll-margin-top:64px}
   <section class="block" id="permutas">
     <div class="wrap perm">
       <div class="perm-intro rv">
-        <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;Permutas</div>
-        <h2 class="display">¿No sabés qué querés?</h2>
-        <p class="perm-lead">Contanos qué tenés para permutar y te ayudamos a encontrar tu próximo auto.</p>
+        <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;Cotizá tu auto</div>
+        <h2 class="display">¿Cuánto vale tu auto?</h2>
+        <p class="perm-lead">Mandanos fotos y datos y te pasamos una cotización. Después decidís: lo entregás como parte de pago o nos lo vendés.</p>
         <ol class="perm-steps">
-          <li><b>Nos mandás fotos y datos</b><span>Con el formulario, y seguimos por WhatsApp.</span></li>
-          <li><b>Lo tasamos</b><span>Revisamos tu auto y te pasamos un valor de toma.</span></li>
-          <li><b>Te proponemos opciones</b><span>Del stock, según lo que buscás y lo que querés sumar.</span></li>
+          <li><b>Nos mandás fotos y datos</b><span>Con el formulario, en dos minutos.</span></li>
+          <li><b>Lo cotizamos</b><span>Revisamos tu auto y te pasamos el valor por WhatsApp.</span></li>
+          <li><b>Vos decidís</b><span>Lo usás para permutar por uno del stock, o nos lo vendés.</span></li>
         </ol>
-        <p class="fine">Tomamos autos y motos. Si preferís, también podés escribirnos por <a data-wa="Hola! Quería consultar por una permuta." href="#permutas" target="_blank" rel="noopener">WhatsApp</a>.</p>
+        <p class="fine">Tomamos autos y motos. Si preferís, también podés escribirnos por <a data-wa="Hola! Quería cotizar mi auto." href="#permutas" target="_blank" rel="noopener">WhatsApp</a>.</p>
       </div>
 
       <form class="pform rv" id="pform" novalidate>
@@ -453,7 +456,7 @@ main>section[id]{scroll-margin-top:64px}
             <label for="p-files" class="drop-l">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
               <b>Subí fotos del auto *</b>
-              <span id="p-fotos-ayuda">Mínimo 2, hasta 12. Frente, lateral, interior y tablero con los km.</span>
+              <span id="p-fotos-ayuda">Al menos 1, hasta 12. Cuantas más mandes (frente, lateral, interior y tablero con los km), mejor la cotización.</span>
             </label>
             <div class="thumbs" id="p-thumbs"></div>
           </div>
@@ -476,13 +479,17 @@ main>section[id]{scroll-margin-top:64px}
         </fieldset>
 
         <fieldset>
-          <legend><span class="n">2</span> Qué te gustaría</legend>
-          <div class="pchips" role="group" aria-label="Tipo de auto que buscás">
+          <legend><span class="n">2</span> Qué querés hacer *</legend>
+          <div class="pchips" id="p-obj" role="group" aria-label="Qué querés hacer con tu auto"><button type="button" class="chip" data-o="Permutarlo por otro" aria-pressed="false">Permutarlo por otro</button><button type="button" class="chip" data-o="Vendérselo a la agencia" aria-pressed="false">Vendérselo a la agencia</button><button type="button" class="chip" data-o="Todavía no sé" aria-pressed="false">Todavía no sé</button></div>
+          <div id="p-busca">
+          <p class="psub">¿Qué te gustaría llevarte?</p>
+          <div class="pchips" id="p-tipos" role="group" aria-label="Tipo de auto que buscás">
             <button type="button" class="chip" data-t="Hatchback" aria-pressed="false">Hatchback</button><button type="button" class="chip" data-t="Sedán" aria-pressed="false">Sedán</button><button type="button" class="chip" data-t="SUV" aria-pressed="false">SUV</button><button type="button" class="chip" data-t="Pick-up" aria-pressed="false">Pick-up</button><button type="button" class="chip" data-t="Utilitario" aria-pressed="false">Utilitario</button><button type="button" class="chip" data-t="Lo que me recomienden" aria-pressed="false">Lo que me recomienden</button>
           </div>
           <div class="grid2">
             <label class="span2">Contanos qué buscás<textarea name="busca" rows="2" maxlength="600" placeholder="Ej.: algo más grande para la familia, automático, que gaste poco…"></textarea></label>
             <label class="span2">¿Podrías sumar dinero o financiar una parte?<input name="suma" maxlength="60" placeholder="Ej.: hasta US$ 3.000, o con crédito"></label>
+          </div>
           </div>
         </fieldset>
 
@@ -498,8 +505,8 @@ main>section[id]{scroll-margin-top:64px}
 
         <p class="perr" id="p-err" role="alert"></p>
         <div class="psend">
-          <button class="btn" type="submit" id="p-btn">Enviar por WhatsApp</button>
-          <span class="fine">Se abre WhatsApp con el resumen para que nos lo mandes. Usamos tus datos solo para responderte.</span>
+          <button class="btn" type="submit" id="p-btn">Pedir cotización</button>
+          <span class="fine">Se abre WhatsApp con el resumen para que nos lo mandes. Te respondemos por ahí con la cotización. Usamos tus datos solo para responderte.</span>
         </div>
       </form>
 
@@ -507,7 +514,7 @@ main>section[id]{scroll-margin-top:64px}
         <span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>
         <h3 class="display" id="p-ok-t">¡Listo!</h3>
         <p id="p-ok-p"></p>
-        <div class="psend"><a class="btn" id="p-wa" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a><a class="btn ghost" href="#stock">Ver el stock</a><button type="button" class="btn ghost" id="p-otra">Enviar otro auto</button></div>
+        <div class="psend"><a class="btn" id="p-wa" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a><a class="btn ghost" href="#stock">Ver el stock</a><button type="button" class="btn ghost" id="p-otra">Cotizar otro auto</button></div>
       </div>
     </div>
   </section>
@@ -593,7 +600,7 @@ main>section[id]{scroll-margin-top:64px}
 <script src="data/config.js"></script>
 <script src="data/cars.js"></script>
 <script>
-// Número de WhatsApp del salón: se configura en el panel admin (pestaña WhatsApp) y llega en data/config.js.
+// Número de WhatsApp de la agencia: se configura en el panel admin (pestaña WhatsApp) y llega en data/config.js.
 // Este es el de respaldo, por si ese archivo no carga.
 const WHATSAPP = (window.MASIV_CONFIG && /^\d{10,15}$/.test(window.MASIV_CONFIG.whatsapp) && window.MASIV_CONFIG.whatsapp) || "5491139195883";
 
@@ -657,7 +664,7 @@ function renderGrid(){
 // ── permutas: formulario ──
 {
   const form = $("#pform"), drop = $("#p-drop"), input = $("#p-files"), thumbs = $("#p-thumbs"), err = $("#p-err"), btn = $("#p-btn");
-  const MIN = 2, MAX = 12;
+  const MIN = 1, MAX = 12;
   let fotos = [], tipo = "";   // fotos: [{file, url}]
 
   // Achica las fotos en el navegador (lado mayor 1600 px, JPEG): suben rápido aunque el celular saque fotos enormes.
@@ -693,10 +700,18 @@ function renderGrid(){
   ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", e => sumar(e.dataTransfer.files));
 
-  form.querySelector(".pchips").addEventListener("click", e => {
+  let objetivo = "";
+  const vende = () => objetivo === "Vendérselo a la agencia";
+  $("#p-obj").addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    objetivo = b.dataset.o; $("#p-obj").classList.remove("bad");
+    $("#p-obj").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("#p-busca").hidden = vende(); // si lo vende, no hace falta saber qué busca
+  });
+  $("#p-tipos").addEventListener("click", e => {
     const b = e.target.closest(".chip"); if (!b) return;
     tipo = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.t;
-    form.querySelectorAll(".pchips .chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.t === tipo));
+    $("#p-tipos").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.t === tipo));
   });
   // km con puntos de miles mientras se escribe
   form.km.addEventListener("input", () => { const n = form.km.value.replace(/\D/g, ""); form.km.value = n ? Number(n).toLocaleString("es-AR") : ""; });
@@ -707,21 +722,23 @@ function renderGrid(){
   const revisar = () => {
     const anio = +v("anio"), hoy = new Date().getFullYear();
     const reglas = [
-      [fotos.length < MIN, null, `Subí al menos ${MIN} fotos del auto.`],
+      [fotos.length < MIN, null, "Subí al menos una foto del auto."],
       [!v("marca"), "marca", "Falta la marca del auto."],
       [!v("modelo"), "modelo", "Falta el modelo del auto."],
       [!(anio >= 1950 && anio <= hoy + 1), "anio", "Revisá el año del auto."],
       [!v("km"), "km", "Falta el kilometraje."],
+      [!objetivo, "#p-obj", "Contanos qué querés hacer con tu auto: permutarlo, vendérnoslo o si todavía no sabés."],
       [!v("nombre"), "nombre", "Falta tu nombre."],
       [v("telefono").replace(/\D/g, "").length < 8, "telefono", "Revisá el WhatsApp: con código de área, por ejemplo 11 5555-1234."],
       [!!v("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email")), "email", "Revisá el email."],
     ];
     const mal = reglas.filter(r => r[0]);
-    mal.forEach(([, n]) => n ? form[n].setAttribute("aria-invalid", "true") : drop.classList.add("bad"));
+    const campo = n => !n ? drop : n[0] === "#" ? $(n) : form[n];
+    mal.forEach(([, n]) => !n || n[0] === "#" ? campo(n).classList.add("bad") : form[n].setAttribute("aria-invalid", "true"));
     if (!mal.length) return true;
     err.textContent = mal[0][2];
-    (mal[0][1] ? form[mal[0][1]] : drop).scrollIntoView({ block: "center", behavior: "smooth" });
-    if (mal[0][1]) form[mal[0][1]].focus({ preventScroll: true });
+    campo(mal[0][1]).scrollIntoView({ block: "center", behavior: "smooth" });
+    if (mal[0][1] && mal[0][1][0] !== "#") form[mal[0][1]].focus({ preventScroll: true });
     return false;
   };
 
@@ -729,11 +746,12 @@ function renderGrid(){
   const resumen = conFotos => {
     const auto = [v("marca"), v("modelo"), v("version"), v("anio")].filter(Boolean).join(" ");
     const extra = [["Estado", v("estado")], ["Caja", v("caja")], ["Combustible", v("combustible")], ["Color", v("color")], ["Dueños", v("duenos")], ["A mi nombre", v("titular")], ["VTV", v("vtv")]].filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join(" · ");
-    const busca = [tipo, form.busca.value.trim()].filter(Boolean).join(", ");
+    const busca = vende() ? "" : [tipo, form.busca.value.trim()].filter(Boolean).join(", ");
     return [
-      `Hola! Quiero permutar mi ${auto}, ${v("km")} km.`,
+      `Hola! Quiero cotizar mi ${auto}, ${v("km")} km.`,
       extra, form.detalles.value.trim() && "Detalles: " + form.detalles.value.trim(),
-      busca && "Busco: " + busca, v("suma") && "Puedo sumar: " + v("suma"),
+      "Quiero: " + objetivo.toLowerCase() + ".",
+      busca && "Me gustaría: " + busca, !vende() && v("suma") && "Puedo sumar: " + v("suma"),
       `Soy ${v("nombre")}.`,
       conFotos ? "Ya les cargué las fotos en la web." : "Te mando las fotos por acá.",
     ].filter(Boolean).join("\n");
@@ -745,7 +763,7 @@ function renderGrid(){
     if (ventana && !ventana.closed) ventana.location.href = link; else ventana = null;
     $("#p-ok-t").textContent = `¡Listo, ${v("nombre").split(" ")[0]}!`;
     $("#p-ok-p").textContent = conFotos
-      ? `Recibimos los datos y las fotos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. ${ventana ? "Te abrimos WhatsApp con el resumen: mandalo y seguimos por ahí." : "Abrí WhatsApp y mandanos el resumen para seguir por ahí."}`
+      ? `Recibimos los datos y las fotos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. ${ventana ? "Te abrimos WhatsApp con el resumen: mandalo y te respondemos por ahí con la cotización." : "Abrí WhatsApp y mandanos el resumen: te respondemos por ahí con la cotización."}`
       : `${ventana ? "Te abrimos WhatsApp" : "Abrí WhatsApp"} con los datos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. Mandá el mensaje y adjuntá ahí las fotos del auto.`;
     form.hidden = true; $("#p-ok").hidden = false; $("#p-ok").focus();
   };
@@ -762,7 +780,7 @@ function renderGrid(){
       btn.textContent = "Enviando…";
       const body = {
         vehiculo: { marca: v("marca"), modelo: v("modelo"), version: v("version"), anio: +v("anio"), km: v("km"), combustible: v("combustible"), caja: v("caja"), color: v("color"), estado: v("estado"), duenos: v("duenos"), titular: v("titular"), vtv: v("vtv"), detalles: form.detalles.value },
-        busca: { tipo, texto: form.busca.value, suma: v("suma") },
+        busca: vende() ? { objetivo } : { objetivo, tipo, texto: form.busca.value, suma: v("suma") },
         contacto: { nombre: v("nombre"), telefono: v("telefono"), email: v("email") },
         sitio: form.sitio.value, fotos: datos,
       };
@@ -775,12 +793,12 @@ function renderGrid(){
     } catch (x) {
       if (x instanceof TypeError) irAWhatsapp(false);
       else { if (ventana) ventana.close(); ventana = null; err.textContent = x.message; }
-    } finally { btn.disabled = false; btn.textContent = "Enviar por WhatsApp"; }
+    } finally { btn.disabled = false; btn.textContent = "Pedir cotización"; }
   });
 
   $("#p-otra").addEventListener("click", () => {
-    form.reset(); fotos.forEach(f => URL.revokeObjectURL(f.url)); fotos = []; tipo = ""; pintar();
-    form.querySelectorAll(".pchips .chip").forEach(x => x.setAttribute("aria-pressed", "false"));
+    form.reset(); fotos.forEach(f => URL.revokeObjectURL(f.url)); fotos = []; tipo = ""; objetivo = ""; pintar();
+    form.querySelectorAll(".pchips .chip").forEach(x => x.setAttribute("aria-pressed", "false")); $("#p-busca").hidden = false;
     $("#p-ok").hidden = true; form.hidden = false; form.marca.focus();
   });
 }
@@ -847,7 +865,7 @@ function renderVehicle(c){
   </div>
   <section class="block band">
     <div class="wrap">
-      <div class="head rv"><div><div class="eyebrow">Stock</div><h2 class="display">También en el salón</h2></div><a class="btn ghost" href="#stock">Ver todos</a></div>
+      <div class="head rv"><div><div class="eyebrow">Stock</div><h2 class="display">También en la agencia</h2></div><a class="btn ghost" href="#stock">Ver todos</a></div>
       <div class="grid">${others.map(o => `
         <a class="car" href="#${o.slug}">
           <div class="ph"><img src="${coverOf(o)}" alt="${esc(o.brand+" "+o.model+" "+o.year)}" loading="lazy"></div>

@@ -463,7 +463,7 @@ const JPG = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 
 const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString("base64");
 const permuta = (extra = {}) => ({
   vehiculo: { marca: "Peugeot", modelo: "208", version: "1.6 Allure", anio: 2018, km: "85.000", combustible: "Nafta", caja: "Manual", estado: "Muy bueno", duenos: "1", titular: "Sí", vtv: "Sí", detalles: "Service al día.\nCubiertas nuevas." },
-  busca: { tipo: "SUV", texto: "Algo más grande para la familia", suma: "US$ 3.000" },
+  busca: { objetivo: "Permutarlo por otro", tipo: "SUV", texto: "Algo más grande para la familia", suma: "US$ 3.000" },
   contacto: { nombre: "Martina Ruiz", telefono: "11 6000-1234", email: "martina@example.com" },
   fotos: [JPG, PNG], ...extra,
 });
@@ -478,6 +478,7 @@ test("permutas: la web envía una consulta sin sesión y queda guardada en priva
   const c = JSON.parse(fs.readFileSync(path.join(dir, "consulta.json"), "utf8"));
   assert.equal(c.estado, "nueva");
   assert.equal(c.vehiculo.km, 85000);
+  assert.equal(c.busca.objetivo, "Permutarlo por otro");
   assert.equal(c.vehiculo.detalles, "Service al día.\nCubiertas nuevas.");
   assert.deepEqual(c.fotos, ["foto-01.jpg", "foto-02.png"]);
   assert.ok(fs.existsSync(path.join(dir, "foto-02.png")));
@@ -489,7 +490,7 @@ test("permutas: la web envía una consulta sin sesión y queda guardada en priva
 
 test("permutas: obligatorios (fotos, marca, modelo, año, km y contacto) y opciones cerradas", async () => {
   const casos = [
-    [{ fotos: [JPG] }, /al menos 2 fotos/],
+    [{ fotos: [] }, /al menos una foto/],
     [{ fotos: [JPG, "data:image/jpeg;base64,PGh0bWw+"] }, /no es una imagen/],
     [{ vehiculo: { ...permuta().vehiculo, modelo: " " } }, /modelo/],
     [{ vehiculo: { ...permuta().vehiculo, anio: 1800 } }, /año/],
@@ -506,6 +507,8 @@ test("permutas: obligatorios (fotos, marca, modelo, año, km y contacto) y opcio
   const c = JSON.parse(fs.readFileSync(path.join(PRIV, "permutas", r.json.id, "consulta.json"), "utf8"));
   assert.equal(c.vehiculo.combustible, "");
   assert.equal(c.vehiculo.caja, "");
+  const v = await api("POST", "/api/permutas", permuta({ busca: { objetivo: "Regalarlo" } }));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(PRIV, "permutas", v.json.id, "consulta.json"), "utf8")).busca.objetivo, "");
 });
 
 test("permutas: un robot que completa el campo trampa recibe ok pero no se guarda nada", async () => {

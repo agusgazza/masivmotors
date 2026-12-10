@@ -101,7 +101,7 @@ Las plantillas originales y los logos en alta calidad están en `docs/documentos
 
 ## Permutas
 
-La web tiene una sección **Permutas** ("¿No sabés qué querés?") con un formulario: la persona sube fotos de su auto (mínimo 2, hasta 12), completa marca, modelo, año y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles), qué le gustaría y su nombre y WhatsApp.
+La web tiene una sección de cotización ("¿Cuánto vale tu auto?"), a la que lleva el menú **Permutar**. Es un formulario: la persona sube fotos de su auto (al menos 1, hasta 12), completa marca, modelo, año y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles), qué quiere hacer (permutarlo por otro, vendérselo a la agencia o todavía no sabe; obligatorio), qué le gustaría llevarse si permuta y su nombre y WhatsApp.
 
 - Las fotos se achican en el navegador antes de enviarse (lado mayor 1600 px), así suben rápido desde el celular.
 - Cada consulta se guarda en **`data/privado/permutas/<fecha-hora-código>/`**: `consulta.json` y las fotos. Es privado como el resto de `data/privado/`: no se sube al repo y el servidor no lo sirve por URL.
