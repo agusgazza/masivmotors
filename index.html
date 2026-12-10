@@ -312,6 +312,57 @@ footer img{height:26px;width:auto;opacity:.9}
 .eyebrow .badge.res{font-family:var(--body);letter-spacing:0;text-transform:none;vertical-align:.1em}
 .vprice .btn{white-space:nowrap}
 
+/* ── permutas ─────────────────────────────────────────────────── */
+main>section[id]{scroll-margin-top:64px}
+.perm{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,5vw,72px);align-items:start}
+.perm-intro{position:sticky;top:96px}
+.perm-intro h2{font-size:clamp(2rem,4.6vw,3.6rem);margin:.35em 0 .3em}
+.perm-lead{font-size:clamp(1.05rem,1.5vw,1.25rem);color:var(--mute);margin:0 0 2em;max-width:36ch}
+.perm-steps{list-style:none;margin:0;padding:0;counter-reset:ps;display:grid;gap:18px}
+.perm-steps li{counter-increment:ps;display:grid;grid-template-columns:40px 1fr;column-gap:14px}
+.perm-steps li::before{content:counter(ps);grid-row:span 2;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-stretch:125%;font-weight:900;border:1px solid var(--line);color:var(--paper)}
+.perm-steps li:nth-child(1)::before{border-color:var(--red)}.perm-steps li:nth-child(2)::before{border-color:var(--blue)}.perm-steps li:nth-child(3)::before{border-color:var(--amber)}
+.perm-steps b{font-weight:600}.perm-steps span{color:var(--mute);font-size:.92rem}
+.perm-intro .fine a{color:var(--paper)}
+.pform,.pok{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:clamp(20px,3vw,34px)}
+.pform fieldset{border:0;margin:0 0 30px;padding:0;min-width:0}
+.pform legend{display:flex;align-items:center;gap:10px;padding:0;margin-bottom:16px;font-family:var(--display);font-stretch:118%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:1rem}
+.pform legend .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--floor);font-size:.8rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 14px}
+.grid2 .span2{grid-column:1/-1}
+.pform label{display:block;font-size:.85rem;color:var(--mute)}
+.pform input:not([type=file]),.pform select,.pform textarea{display:block;width:100%;margin-top:6px;font:inherit;font-size:1rem;color:var(--paper);background:var(--floor);border:1px solid var(--line);border-radius:10px;padding:.72em .85em;transition:border-color .2s}
+.pform textarea{resize:vertical;min-height:2.8em}
+.pform input:focus,.pform select:focus,.pform textarea:focus{outline:none;border-color:var(--paper)}
+.pform [aria-invalid="true"]{border-color:#ff6b65!important}
+.pform ::placeholder{color:var(--dim)}
+.drop{position:relative;border:1.5px dashed var(--line);border-radius:var(--r);padding:18px;margin-bottom:18px;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--paper);background:var(--panel-2)}
+.drop.bad{border-color:#ff6b65}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop-l{display:grid!important;justify-items:center;text-align:center;gap:4px;cursor:pointer;padding:10px 0}
+.drop-l svg{width:34px;height:34px;color:var(--paper);margin-bottom:4px}
+.drop-l b{color:var(--paper);font-weight:600;font-size:.98rem}
+.drop:focus-within{border-color:var(--paper)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.thumbs:not(:empty){margin-top:14px}
+.thumbs figure{position:relative;margin:0;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--floor)}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(9,9,10,.8);color:var(--paper);cursor:pointer;font-size:1rem;line-height:1}
+.thumbs .add{display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;color:var(--mute);font-size:1.6rem;cursor:pointer;aspect-ratio:1}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.trap{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.perr{color:#ff6b65;min-height:1.4em;margin:0 0 10px;font-size:.92rem}
+.psend{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
+.psend .fine{margin:0;font-size:.82rem}
+.pform .btn[disabled]{opacity:.6;cursor:progress}
+.pok{text-align:left}
+.pok .stripes{font-size:1.4rem}
+.pok h3{font-size:clamp(1.8rem,3.6vw,2.6rem);margin:.4em 0 .3em}
+.pok p{color:var(--mute);margin:0 0 1.6em;max-width:48ch}
+@media (max-width:900px){.perm{grid-template-columns:1fr}.perm-intro{position:static}}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}.grid2>*{grid-column:1/-1}}
+
 </style>
 
 <header class="top">
@@ -320,6 +371,7 @@ footer img{height:26px;width:auto;opacity:.9}
     <nav class="nav" aria-label="Principal">
       <a href="#stock">Stock</a>
       <a href="#financiacion">Financiación</a>
+      <a href="#permutas">Permutas</a>
       <a href="#visitanos">Visitanos</a>
       <a class="btn" data-wa="Hola! Quería hacer una consulta." href="#visitanos" target="_blank" rel="noopener">WhatsApp</a>
     </nav>
@@ -379,7 +431,88 @@ footer img{height:26px;width:auto;opacity:.9}
     </div>
   </section>
 
-  <section class="block" id="experiencia">
+  <section class="block" id="permutas">
+    <div class="wrap perm">
+      <div class="perm-intro rv">
+        <div class="eyebrow"><span class="stripes"><i></i><i></i><i></i></span> &nbsp;Permutas</div>
+        <h2 class="display">¿No sabés qué querés?</h2>
+        <p class="perm-lead">Contanos qué tenés para permutar y te ayudamos a encontrar tu próximo auto.</p>
+        <ol class="perm-steps">
+          <li><b>Nos mandás fotos y datos</b><span>Con el formulario, en dos minutos.</span></li>
+          <li><b>Lo tasamos</b><span>Revisamos tu auto y te pasamos un valor de toma.</span></li>
+          <li><b>Te proponemos opciones</b><span>Del stock, según lo que buscás y lo que querés sumar.</span></li>
+        </ol>
+        <p class="fine">Tomamos autos y motos. Si preferís, también podés escribirnos por <a data-wa="Hola! Quería consultar por una permuta." href="#permutas" target="_blank" rel="noopener">WhatsApp</a>.</p>
+      </div>
+
+      <form class="pform rv" id="pform" novalidate>
+        <fieldset>
+          <legend><span class="n">1</span> Tu auto</legend>
+          <div class="drop" id="p-drop">
+            <input type="file" id="p-files" accept="image/*" multiple aria-describedby="p-fotos-ayuda">
+            <label for="p-files" class="drop-l">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+              <b>Subí fotos del auto *</b>
+              <span id="p-fotos-ayuda">Mínimo 2, hasta 12. Frente, lateral, interior y tablero con los km.</span>
+            </label>
+            <div class="thumbs" id="p-thumbs"></div>
+          </div>
+          <div class="grid2">
+            <label>Marca *<input name="marca" required maxlength="40" autocomplete="off" placeholder="Ej.: Peugeot"></label>
+            <label>Modelo *<input name="modelo" required maxlength="60" autocomplete="off" placeholder="Ej.: 208"></label>
+            <label>Año *<input name="anio" required inputmode="numeric" maxlength="4" placeholder="Ej.: 2018"></label>
+            <label>Kilometraje *<input name="km" required inputmode="numeric" maxlength="9" placeholder="Ej.: 85.000"></label>
+            <label>Versión<input name="version" maxlength="80" autocomplete="off" placeholder="Ej.: 1.6 Allure"></label>
+            <label>Color<input name="color" maxlength="30" autocomplete="off"></label>
+            <label>Combustible<select name="combustible"><option value="">—</option><option>Nafta</option><option>Diésel</option><option>GNC</option><option>Nafta / GNC</option><option>Híbrido</option><option>Eléctrico</option></select></label>
+            <label>Caja<select name="caja"><option value="">—</option><option>Manual</option><option>Automática</option></select></label>
+            <label>Estado general<select name="estado"><option value="">—</option><option>Excelente</option><option>Muy bueno</option><option>Bueno</option><option>Con detalles</option></select></label>
+            
+            <label>Dueños<select name="duenos"><option value="">—</option><option>1</option><option>2</option><option>3 o más</option></select></label>
+            <label>¿Está a tu nombre?<select name="titular"><option value="">—</option><option>Sí</option><option>No</option></select></label>
+            <label>VTV<select name="vtv"><option value="">—</option><option>Sí</option><option>No</option><option>Vencida</option></select></label>
+            <label class="span2">Algo más que tengamos que saber<textarea name="detalles" rows="3" maxlength="1500" placeholder="Service, cubiertas, choques, detalles de chapa o pintura…"></textarea></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span class="n">2</span> Qué te gustaría</legend>
+          <div class="pchips" role="group" aria-label="Tipo de auto que buscás">
+            <button type="button" class="chip" data-t="Hatchback" aria-pressed="false">Hatchback</button><button type="button" class="chip" data-t="Sedán" aria-pressed="false">Sedán</button><button type="button" class="chip" data-t="SUV" aria-pressed="false">SUV</button><button type="button" class="chip" data-t="Pick-up" aria-pressed="false">Pick-up</button><button type="button" class="chip" data-t="Utilitario" aria-pressed="false">Utilitario</button><button type="button" class="chip" data-t="Lo que me recomienden" aria-pressed="false">Lo que me recomienden</button>
+          </div>
+          <div class="grid2">
+            <label class="span2">Contanos qué buscás<textarea name="busca" rows="2" maxlength="600" placeholder="Ej.: algo más grande para la familia, automático, que gaste poco…"></textarea></label>
+            <label class="span2">¿Podrías sumar dinero o financiar una parte?<input name="suma" maxlength="60" placeholder="Ej.: hasta US$ 3.000, o con crédito"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span class="n">3</span> Tus datos</legend>
+          <div class="grid2">
+            <label class="span2">Nombre *<input name="nombre" required maxlength="80" autocomplete="name"></label>
+            <label>WhatsApp *<input name="telefono" required type="tel" maxlength="30" autocomplete="tel" placeholder="Ej.: 11 5555-1234"></label>
+            <label>Email<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+          </div>
+          <label class="trap" aria-hidden="true">No completar<input name="sitio" tabindex="-1" autocomplete="off"></label>
+        </fieldset>
+
+        <p class="perr" id="p-err" role="alert"></p>
+        <div class="psend">
+          <button class="btn" type="submit" id="p-btn">Enviar para tasar</button>
+          <span class="fine">Usamos tus datos solo para responderte. Te contestamos por WhatsApp.</span>
+        </div>
+      </form>
+
+      <div class="pok" id="p-ok" hidden tabindex="-1">
+        <span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h3 class="display" id="p-ok-t">¡Listo!</h3>
+        <p id="p-ok-p"></p>
+        <div class="psend"><a class="btn" href="#stock">Mirar el stock mientras tanto</a><button type="button" class="btn ghost" id="p-otra">Enviar otro auto</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block band" id="experiencia">
     <div class="wrap">
       <div class="head rv">
         <div>
@@ -396,7 +529,7 @@ footer img{height:26px;width:auto;opacity:.9}
     </div>
   </section>
 
-  <section class="block band" id="visitanos">
+  <section class="block" id="visitanos">
     <div class="wrap visit">
       <div>
         <div class="eyebrow">Visitanos</div>
@@ -517,6 +650,114 @@ function renderGrid(){
     addEventListener("scroll", () => { if (ticking) return; ticking = true; requestAnimationFrame(() => {
       const y = Math.min(scrollY, 900); bs.forEach((el, i) => el.style.setProperty("--py", (y * (.12 + i * .05)) + "px")); ticking = false; }); }, { passive: true });
   } }
+
+
+// ── permutas: formulario ──
+{
+  const form = $("#pform"), drop = $("#p-drop"), input = $("#p-files"), thumbs = $("#p-thumbs"), err = $("#p-err"), btn = $("#p-btn");
+  const MIN = 2, MAX = 12;
+  let fotos = [], tipo = "";   // fotos: [{file, url}]
+
+  // Achica las fotos en el navegador (lado mayor 1600 px, JPEG): suben rápido aunque el celular saque fotos enormes.
+  const achicar = file => new Promise((ok, mal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", .82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error("No pudimos leer una de las fotos. Probá con otra.")); };
+    img.src = url;
+  });
+
+  const pintar = () => {
+    thumbs.innerHTML = fotos.map((f, i) => `<figure><img src="${f.url}" alt="Foto ${i + 1}"><button type="button" data-q="${i}" aria-label="Quitar foto ${i + 1}">×</button></figure>`).join("")
+      + (fotos.length && fotos.length < MAX ? `<label class="add" for="p-files" aria-label="Agregar más fotos">+</label>` : "");
+    drop.querySelector(".drop-l").hidden = fotos.length > 0;
+    if (fotos.length >= MIN) drop.classList.remove("bad");
+  };
+  const sumar = files => {
+    const nuevas = [...files].filter(f => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+    const lugar = MAX - fotos.length;
+    if (nuevas.length > lugar) err.textContent = `Podés subir hasta ${MAX} fotos: agregamos las primeras ${Math.max(0, lugar)}.`;
+    else err.textContent = "";
+    fotos.push(...nuevas.slice(0, Math.max(0, lugar)).map(file => ({ file, url: URL.createObjectURL(file) })));
+    pintar();
+  };
+  input.addEventListener("change", () => { sumar(input.files); input.value = ""; });
+  thumbs.addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (!b) return; URL.revokeObjectURL(fotos[+b.dataset.q].url); fotos.splice(+b.dataset.q, 1); pintar(); });
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", e => sumar(e.dataTransfer.files));
+
+  form.querySelector(".pchips").addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    tipo = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.t;
+    form.querySelectorAll(".pchips .chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.t === tipo));
+  });
+  // km con puntos de miles mientras se escribe
+  form.km.addEventListener("input", () => { const n = form.km.value.replace(/\D/g, ""); form.km.value = n ? Number(n).toLocaleString("es-AR") : ""; });
+  form.anio.addEventListener("input", () => { form.anio.value = form.anio.value.replace(/\D/g, "").slice(0, 4); });
+  form.addEventListener("input", e => e.target.removeAttribute("aria-invalid"));
+
+  const v = n => form[n].value.trim();
+  const revisar = () => {
+    const anio = +v("anio"), hoy = new Date().getFullYear();
+    const reglas = [
+      [fotos.length < MIN, null, `Subí al menos ${MIN} fotos del auto.`],
+      [!v("marca"), "marca", "Falta la marca del auto."],
+      [!v("modelo"), "modelo", "Falta el modelo del auto."],
+      [!(anio >= 1950 && anio <= hoy + 1), "anio", "Revisá el año del auto."],
+      [!v("km"), "km", "Falta el kilometraje."],
+      [!v("nombre"), "nombre", "Falta tu nombre."],
+      [v("telefono").replace(/\D/g, "").length < 8, "telefono", "Revisá el WhatsApp: con código de área, por ejemplo 11 5555-1234."],
+      [!!v("email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("email")), "email", "Revisá el email."],
+    ];
+    const mal = reglas.filter(r => r[0]);
+    mal.forEach(([, n]) => n ? form[n].setAttribute("aria-invalid", "true") : drop.classList.add("bad"));
+    if (!mal.length) return true;
+    err.textContent = mal[0][2];
+    (mal[0][1] ? form[mal[0][1]] : drop).scrollIntoView({ block: "center", behavior: "smooth" });
+    if (mal[0][1]) form[mal[0][1]].focus({ preventScroll: true });
+    return false;
+  };
+
+  const sinServidor = () => { err.innerHTML = `El formulario no se pudo enviar desde acá. Mandanos las fotos y los datos por <a href="${waLink("Hola! Quería consultar por una permuta.")}" target="_blank" rel="noopener" style="color:inherit">WhatsApp</a> y te respondemos enseguida.`; };
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    err.textContent = "";
+    if (!revisar()) return;
+    if (location.protocol === "file:") return sinServidor();
+    btn.disabled = true; btn.textContent = "Preparando fotos…";
+    try {
+      const datos = await Promise.all(fotos.map(f => achicar(f.file)));
+      btn.textContent = "Enviando…";
+      const body = {
+        vehiculo: { marca: v("marca"), modelo: v("modelo"), version: v("version"), anio: +v("anio"), km: v("km"), combustible: v("combustible"), caja: v("caja"), color: v("color"), estado: v("estado"), duenos: v("duenos"), titular: v("titular"), vtv: v("vtv"), detalles: form.detalles.value },
+        busca: { tipo, texto: form.busca.value, suma: v("suma") },
+        contacto: { nombre: v("nombre"), telefono: v("telefono"), email: v("email") },
+        sitio: form.sitio.value, fotos: datos,
+      };
+      const r = await fetch("/api/permutas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 404 || r.status === 405) return sinServidor();
+      if (!r.ok) { err.textContent = j.error || "No se pudo enviar. Probá de nuevo."; return; }
+      $("#p-ok-t").textContent = `¡Listo, ${v("nombre").split(" ")[0]}!`;
+      $("#p-ok-p").textContent = `Recibimos los datos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. Lo vamos a mirar y te escribimos por WhatsApp al ${v("telefono")} con una tasación y opciones del stock.`;
+      form.hidden = true; $("#p-ok").hidden = false; $("#p-ok").focus();
+    } catch (x) {
+      if (x instanceof TypeError) sinServidor(); else err.textContent = x.message;
+    } finally { btn.disabled = false; btn.textContent = "Enviar para tasar"; }
+  });
+
+  $("#p-otra").addEventListener("click", () => {
+    form.reset(); fotos.forEach(f => URL.revokeObjectURL(f.url)); fotos = []; tipo = ""; pintar();
+    form.querySelectorAll(".pchips .chip").forEach(x => x.setAttribute("aria-pressed", "false"));
+    $("#p-ok").hidden = true; form.hidden = false; form.marca.focus();
+  });
+}
 
 // aparición al hacer scroll
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" }) : null;
@@ -665,4 +906,4 @@ wireWa();
 route();
 </script>
 
-</body></html>
+</body></html>

@@ -457,3 +457,84 @@ test("PDF: los documentos de entrega salen en 3 páginas y el recibo con duplica
   assert.equal(await paginas("recibo-sena", "0001-00000124"), 2);
   assert.equal(await paginas("recibo-venta", ventaJourney.numero), 1);
 });
+
+// ── Permutas ─────────────────────────────────────────────────────────────────
+const JPG = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString("base64");
+const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString("base64");
+const permuta = (extra = {}) => ({
+  vehiculo: { marca: "Peugeot", modelo: "208", version: "1.6 Allure", anio: 2018, km: "85.000", combustible: "Nafta", caja: "Manual", estado: "Muy bueno", duenos: "1", titular: "Sí", vtv: "Sí", detalles: "Service al día.\nCubiertas nuevas." },
+  busca: { tipo: "SUV", texto: "Algo más grande para la familia", suma: "US$ 3.000" },
+  contacto: { nombre: "Martina Ruiz", telefono: "11 6000-1234", email: "martina@example.com" },
+  fotos: [JPG, PNG], ...extra,
+});
+// Un cliente sin sesión y con una IP de origen propia no existe en Node: cada prueba usa el mismo cliente anónimo.
+let anon;
+const enviarPermuta = async body => { anon ||= cliente(srv.base); return anon("POST", "/api/permutas", body); };
+
+test("permutas: la web envía una consulta sin sesión y queda guardada en privado con sus fotos", async () => {
+  const r = await enviarPermuta(permuta());
+  assert.equal(r.status, 200, r.text);
+  const dir = path.join(PRIV, "permutas", r.json.id);
+  const c = JSON.parse(fs.readFileSync(path.join(dir, "consulta.json"), "utf8"));
+  assert.equal(c.estado, "nueva");
+  assert.equal(c.vehiculo.km, 85000);
+  assert.equal(c.vehiculo.detalles, "Service al día.\nCubiertas nuevas.");
+  assert.deepEqual(c.fotos, ["foto-01.jpg", "foto-02.png"]);
+  assert.ok(fs.existsSync(path.join(dir, "foto-02.png")));
+  // No se puede ver por URL pública, ni las fotos ni la consulta.
+  assert.equal((await crudo(srv.puerto, `/data/privado/permutas/${r.json.id}/consulta.json`)).status, 404);
+  assert.equal((await anon("GET", "/api/permutas")).status, 401);
+  assert.equal((await anon("GET", `/api/permutas/${r.json.id}/fotos/foto-01.jpg`)).status, 401);
+});
+
+test("permutas: obligatorios (fotos, marca, modelo, año, km y contacto) y opciones cerradas", async () => {
+  const casos = [
+    [{ fotos: [JPG] }, /al menos 2 fotos/],
+    [{ fotos: [JPG, "data:image/jpeg;base64,PGh0bWw+"] }, /no es una imagen/],
+    [{ vehiculo: { ...permuta().vehiculo, modelo: " " } }, /modelo/],
+    [{ vehiculo: { ...permuta().vehiculo, anio: 1800 } }, /año/],
+    [{ vehiculo: { ...permuta().vehiculo, km: "" } }, /kilometraje/],
+    [{ contacto: { nombre: "Ana", telefono: "123" } }, /teléfono/],
+    [{ contacto: { nombre: "", telefono: "11 6000-1234" } }, /nombre/],
+  ];
+  for (const [extra, msj] of casos) {
+    const r = await api("POST", "/api/permutas", permuta(extra));
+    assert.equal(r.status, 400, JSON.stringify(extra));
+    assert.match(r.json.error, msj);
+  }
+  const r = await api("POST", "/api/permutas", permuta({ vehiculo: { ...permuta().vehiculo, combustible: "<script>", caja: "Robot" } }));
+  const c = JSON.parse(fs.readFileSync(path.join(PRIV, "permutas", r.json.id, "consulta.json"), "utf8"));
+  assert.equal(c.vehiculo.combustible, "");
+  assert.equal(c.vehiculo.caja, "");
+});
+
+test("permutas: un robot que completa el campo trampa recibe ok pero no se guarda nada", async () => {
+  const antes = (await api("GET", "/api/permutas")).json.length;
+  const r = await api("POST", "/api/permutas", permuta({ sitio: "http://spam.example" }));
+  assert.equal(r.status, 200);
+  assert.equal((await api("GET", "/api/permutas")).json.length, antes);
+});
+
+test("permutas: el panel las lista (la más nueva primero), ve las fotos, cambia el estado y las elimina a la papelera", async () => {
+  const lista = (await api("GET", "/api/permutas")).json;
+  assert.ok(lista.length >= 2);
+  assert.ok(lista[0].creado >= lista[1].creado);
+  const { id } = lista[0];
+  const f = await api("GET", `/api/permutas/${id}/fotos/foto-01.jpg`);
+  assert.equal(f.status, 200);
+  assert.equal(f.headers.get("content-type"), "image/jpeg");
+  assert.equal((await api("GET", `/api/permutas/${id}/fotos/..%2Fconsulta.json`)).status, 404);
+  assert.equal((await api("GET", `/api/permutas/../fotos/foto-01.jpg`)).status, 404);
+  const u = await api("POST", `/api/permutas/${id}`, { estado: "contactado", nota: "Le ofrecimos la Duster." });
+  assert.equal(u.json.estado, "contactado");
+  assert.equal((await api("POST", `/api/permutas/${id}`, { estado: "inventado" })).status, 400);
+  assert.equal((await api("POST", `/api/permutas/${id}/eliminar`)).status, 200);
+  assert.ok(!(await api("GET", "/api/permutas")).json.some(c => c.id === id));
+  assert.ok(fs.existsSync(path.join(PRIV, "papelera", "permutas", id, "consulta.json")));
+});
+
+test("permutas: más de 5 consultas por hora desde la misma conexión se frenan", async () => {
+  let ultimo;
+  for (let i = 0; i < 6; i++) ultimo = await enviarPermuta(permuta());
+  assert.equal(ultimo.status, 429);
+});

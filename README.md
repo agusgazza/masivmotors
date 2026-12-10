@@ -12,7 +12,7 @@ Sitio web de Masiv Motors (usados seleccionados, Av. La Plata 1365, CABA) con un
 | `img/<auto>/` | Las fotos de cada publicación. |
 | `admin.html` | El panel admin. |
 | `server.js` | Servidor Node mínimo, sin dependencias. Hace falta para usar el panel. |
-| `lib/` | Lo que usa el servidor: almacenamiento privado, documentos, montos en letras. |
+| `lib/` | Lo que usa el servidor: almacenamiento privado, documentos, montos en letras, permutas. |
 | `plantillas/` | Las plantillas de los documentos (recibo de seña) y el logo. |
 | `tests/` | Pruebas automáticas. |
 | `docs/recibo-sena/` | El pedido original del recibo, el ejemplo y las notas de la plantilla. |
@@ -36,6 +36,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | Archivo | Contenido |
 | --- | --- |
 | `autos.json` | Patente, precio de referencia y entrega (fecha y vencimiento de la garantía) de cada auto. |
+| `permutas/` | Consultas de permuta de la web: datos de contacto y fotos del auto. |
 | `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
 | `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
 | `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
@@ -96,6 +97,17 @@ Cada documento tiene su numeración propia (la entrega, una interna que no se im
 El comprador, el vehículo, la empresa, la fecha, la numeración, la copia fija, la anulación y la vista previa ya funcionan para cualquier documento nuevo. El panel arma el formulario solo, con los campos que definas.
 
 Las plantillas originales y los logos en alta calidad están en `docs/documentos/`. En `plantillas/` van las mismas plantillas sin cambios y los logos achicados a resolución de impresión, para que los documentos pesen menos.
+
+## Permutas
+
+La web tiene una sección **Permutas** ("¿No sabés qué querés?") con un formulario: la persona sube fotos de su auto (mínimo 2, hasta 12), completa marca, modelo, año y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles), qué le gustaría y su nombre y WhatsApp.
+
+- Las fotos se achican en el navegador antes de enviarse (lado mayor 1600 px), así suben rápido desde el celular.
+- Cada consulta se guarda en **`data/privado/permutas/<fecha-hora-código>/`**: `consulta.json` y las fotos. Es privado como el resto de `data/privado/`: no se sube al repo y el servidor no lo sirve por URL.
+- En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña). Desde ahí se responde por WhatsApp con un mensaje armado, se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció. Al responder, una consulta nueva pasa sola a Contactado. Eliminar la manda a `data/privado/papelera/permutas/`.
+- Protección contra abuso: hasta 5 consultas por hora desde una misma conexión, solo imágenes de verdad (JPG, PNG o WebP) y un campo invisible que descarta los envíos de robots.
+
+**Importante:** el formulario necesita que la web la sirva `server.js` (igual que el panel). Si `index.html` se abre con doble clic, o si la web se publica como sitio estático sin el servidor, el formulario no puede enviar y le ofrece a la persona mandar las fotos por WhatsApp.
 
 ## Pruebas
 

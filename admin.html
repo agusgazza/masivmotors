@@ -129,6 +129,24 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 /* empresa */
 .logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .logo-box img{width:110px;height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);padding:6px}
+
+/* permutas */
+.nuevas{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:99px;background:var(--red);color:#fff;font-size:.7rem;font-family:var(--body);vertical-align:1px}
+.perm-filtro{font-size:.8rem;color:var(--mute);display:grid;gap:4px;min-width:220px}
+.perm{background:var(--panel);border:1px solid var(--line);padding:16px;display:grid;gap:12px}
+.perm.nueva{border-left:3px solid var(--red)}
+.perm .fotos{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.perm .fotos a{flex:none}
+.perm .fotos img{height:96px;width:auto;display:block;background:var(--panel-2)}
+.perm h2{font-size:1rem;font-weight:800;margin:0;text-transform:uppercase}
+.perm .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 24px}
+.perm dl{margin:0;display:grid;align-content:start;grid-template-columns:auto 1fr;gap:3px 12px;font-size:.88rem}
+.perm dt{color:var(--mute)}
+.perm dd{margin:0;white-space:pre-line}
+.perm .pie{display:grid;grid-template-columns:200px 1fr auto;gap:10px;align-items:end}
+.perm .pie label{font-size:.78rem;color:var(--mute);display:grid;gap:4px}
+.perm .pie textarea{min-height:2.6em;resize:vertical}
+@media (max-width:760px){.perm .pie{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -158,6 +176,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <button type="button" data-ir="v-senas">Señas</button>
     <button type="button" data-ir="v-vendidos">Vendidos</button>
     <button type="button" data-ir="v-garantias">Garantías vigentes</button>
+    <button type="button" data-ir="v-permutas">Permutas <span class="nuevas" id="perm-n" hidden></span></button>
     <button type="button" data-ir="v-empresa">Datos de la empresa</button>
   </nav>
 
@@ -177,6 +196,15 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <section id="v-garantias" data-vista hidden>
     <h1>Garantías vigentes</h1><p class="hint">90 días corridos desde la entrega. Primero, la que vence antes.</p>
     <div id="gar-list"></div>
+  </section>
+
+  <!-- ── Consultas de permuta de la web ── -->
+  <section id="v-permutas" data-vista hidden>
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h1>Permutas</h1><p class="hint">Lo que la gente manda desde el formulario de permutas de la web. Las más nuevas primero.</p></div>
+      <label class="perm-filtro">Mostrar<select id="perm-filtro"><option value="abiertas">Nuevas y contactadas</option><option value="nueva">Nuevas</option><option value="contactado">Contactadas</option><option value="cerrada">Cerradas</option><option value="">Todas</option></select></label>
+    </div>
+    <div class="list" id="perm-list"></div>
   </section>
 
   <!-- ── Lista de publicaciones ── -->
@@ -335,7 +363,7 @@ const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCort
 
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-ir]"); if (!b) return;
-  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-empresa": abrirEmpresa}[b.dataset.ir];
+  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa}[b.dataset.ir];
   ed = null; ir().catch(err => toast(err.message));
 });
 
@@ -391,6 +419,75 @@ function askDelete(c){
   };
 }
 $("#m-no").onclick = () => $("#modal").hidden = true;
+
+
+// ── permutas ──
+let permutas = [];
+const ESTADO_PERM = { nueva: "Nueva", contactado: "Contactado", cerrada: "Cerrada" };
+// Teléfono argentino para wa.me: código de país, el 9 de celulares y sin el 15.
+function waArgentina(tel){
+  let d = String(tel).replace(/\D/g, "").replace(/^00/, "");
+  if (d.startsWith("54")) { d = d.slice(2); if (d.startsWith("9")) d = d.slice(1); }
+  d = d.replace(/^0/, "");
+  if (d.length === 12) for (const k of [2, 3, 4]) if (d.substr(k, 2) === "15") { d = d.slice(0, k) + d.slice(k + 2); break; }
+  return "549" + d;
+}
+function contarNuevas(){ const n = permutas.filter(p => p.estado === "nueva").length; $("#perm-n").textContent = n; $("#perm-n").hidden = !n; }
+async function contarPermutas(){ try { permutas = await call("GET", "/api/permutas"); contarNuevas(); } catch {} }
+async function abrirPermutas(){ permutas = await call("GET", "/api/permutas"); contarNuevas(); pintarPermutas(); ed = null; vista("v-permutas"); }
+function pintarPermutas(){
+  const f = $("#perm-filtro").value;
+  const lista = permutas.filter(p => f === "abiertas" ? p.estado !== "cerrada" : !f || p.estado === f);
+  const fecha = iso => { const d = new Date(iso); return d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) + " " + d.toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" }); };
+  const fila = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "";
+  $("#perm-list").innerHTML = lista.length ? lista.map(p => {
+    const v = p.vehiculo, b = p.busca, c = p.contacto, auto = `${v.marca} ${v.modelo} ${v.anio}`;
+    const msj = `Hola ${c.nombre.split(" ")[0]}! Te escribimos de Masiv Motors por la permuta de tu ${auto}.`;
+    return `<article class="perm ${p.estado}" data-id="${esc(p.id)}">
+      <div class="fotos">${p.fotos.map(n => `<a href="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" target="_blank" rel="noopener"><img src="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" alt="" loading="lazy"></a>`).join("")}</div>
+      <div><h2>${esc(auto)} · ${miles(v.km)} km${p.estado === "nueva" ? ' <span class="tag rojo">Nueva</span>' : ""}</h2><p class="hint">Recibida el ${fecha(p.creado)}</p></div>
+      <div class="cols">
+        <dl>${fila("Versión", v.version)}${fila("Combustible", v.combustible)}${fila("Caja", v.caja)}${fila("Color", v.color)}${fila("Estado", v.estado)}${fila("Dueños", v.duenos)}${fila("A su nombre", v.titular)}${fila("VTV", v.vtv)}${fila("Detalles", v.detalles)}</dl>
+        <dl>${fila("Busca", b.tipo)}${fila("Qué quiere", b.texto)}${fila("Puede sumar", b.suma)}${!b.tipo && !b.texto && !b.suma ? "<dt>Busca</dt><dd>No lo indicó</dd>" : ""}</dl>
+        <dl><dt>Nombre</dt><dd><b>${esc(c.nombre)}</b></dd>${fila("WhatsApp", c.telefono)}${c.email ? `<dt>Email</dt><dd><a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a></dd>` : ""}</dl>
+      </div>
+      <div class="pie">
+        <label>Estado<select data-estado>${Object.entries(ESTADO_PERM).map(([k, t]) => `<option value="${k}"${k === p.estado ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label>Nota interna<textarea data-nota rows="1" maxlength="1000" placeholder="Tasación, qué se le ofreció…">${esc(p.nota)}</textarea></label>
+        <div class="row">
+          <a class="btn sm" data-wa-perm href="https://wa.me/${waArgentina(c.telefono)}?text=${encodeURIComponent(msj)}" target="_blank" rel="noopener">Responder por WhatsApp</a>
+          <button class="btn danger sm" type="button" data-del-perm>Eliminar</button>
+        </div>
+      </div>
+    </article>`; }).join("") : `<p class="hint">${permutas.length ? "No hay consultas con ese filtro." : "Todavía no llegó ninguna consulta de permuta. Cuando alguien complete el formulario de la web, aparece acá."}</p>`;
+}
+$("#perm-filtro").addEventListener("change", pintarPermutas);
+async function guardarPermuta(id, cambios){
+  const p = await call("POST", "/api/permutas/" + id, cambios);
+  permutas = permutas.map(x => x.id === id ? p : x); contarNuevas();
+  return p;
+}
+$("#perm-list").addEventListener("change", async e => {
+  const art = e.target.closest("[data-id]"); if (!art) return;
+  try {
+    if (e.target.matches("[data-estado]")) { await guardarPermuta(art.dataset.id, { estado: e.target.value }); pintarPermutas(); toast("Estado actualizado"); }
+    if (e.target.matches("[data-nota]")) { await guardarPermuta(art.dataset.id, { nota: e.target.value }); toast("Nota guardada"); }
+  } catch (err) { toast(err.message); }
+});
+$("#perm-list").addEventListener("click", async e => {
+  const art = e.target.closest("[data-id]"); if (!art) return;
+  const p = permutas.find(x => x.id === art.dataset.id);
+  // Al responder, una consulta nueva pasa sola a "Contactado".
+  if (e.target.closest("[data-wa-perm]") && p.estado === "nueva") { guardarPermuta(p.id, { estado: "contactado" }).then(pintarPermutas).catch(err => toast(err.message)); }
+  if (e.target.closest("[data-del-perm]")) {
+    $("#m-text").textContent = `¿Eliminar la consulta de ${p.contacto.nombre} por su ${p.vehiculo.marca} ${p.vehiculo.modelo}? Deja de verse acá. Los datos y las fotos quedan en data/privado/papelera por si hace falta recuperarlos.`;
+    $("#modal").hidden = false;
+    $("#m-ok").onclick = async () => {
+      $("#modal").hidden = true;
+      try { await call("POST", `/api/permutas/${p.id}/eliminar`); permutas = permutas.filter(x => x.id !== p.id); contarNuevas(); pintarPermutas(); toast("Consulta eliminada"); } catch (err) { toast(err.message); }
+    };
+  }
+});
 
 // ── vendidos y garantías ──
 async function abrirVendidos(){
@@ -948,14 +1045,14 @@ $("#v-empresa").addEventListener("submit", async e => {
 // ── sesión ──
 $("#v-login").addEventListener("submit", async e => {
   e.preventDefault(); $("#l-err").textContent = "";
-  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(); }
+  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(); contarPermutas(); }
   catch (err) { $("#l-err").textContent = err.message; }
 });
 $("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); show("login"); };
 
 (async () => {
   if (location.protocol === "file:") return show("file");
-  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(); } else show("login"); }
+  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(); contarPermutas(); } else show("login"); }
   catch { show("login"); }
 })();
 </script>

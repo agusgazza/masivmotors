@@ -14,6 +14,7 @@ const { crearAlmacen, escribirAtomico } = require("./lib/almacen");
 const { crearDocumentos } = require("./lib/documentos");
 const { ahoraArgentina } = require("./lib/fechas");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
+const { crearPermutas } = require("./lib/permutas");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cambiá estos dos valores antes de publicar el sitio en internet.
@@ -40,6 +41,10 @@ const DOMINIO = /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/;
 const ESTADOS = ["disponible", "senado"];
 
 const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
+// Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
+const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas"), papelera: path.join(DATA_DIR, "privado", "papelera", "permutas") });
+const MAX_PERMUTA = 60 * 1024 * 1024;
+const envios = new Map(); // ip -> horarios de las últimas consultas de permuta
 // `autosParaDocumentos` (más abajo) es lo que los documentos pueden hacer con los autos: buscarlos,
 // cambiarles el estado (ej. vendido) y guardarles datos privados (ej. la garantía).
 const documentos = crearDocumentos({ almacen, dirPlantillas: path.join(ROOT, "plantillas"), autos: { obtener: s => autosParaDocumentos.obtener(s), setEstado: (s, e) => autosParaDocumentos.setEstado(s, e), guardarPrivado: (s, c) => autosParaDocumentos.guardarPrivado(s, c), validarDominio: (s, d) => autosParaDocumentos.validarDominio(s, d) } });
@@ -265,13 +270,13 @@ function send(res, status, data, headers = {}) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers });
   res.end(body);
 }
-function readJson(req) {
+function readJson(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     if (!/^application\/json/i.test(req.headers["content-type"] || "")) return reject(httpError(415, "Se esperaba JSON."));
     const chunks = []; let size = 0;
     req.on("data", c => {
       size += c.length;
-      if (size > MAX_BODY) { reject(httpError(413, "Las fotos pesan demasiado. Probá subirlas en tandas más chicas.")); req.destroy(); }
+      if (size > max) { reject(httpError(413, "Las fotos pesan demasiado. Probá subirlas en tandas más chicas.")); req.destroy(); }
       else chunks.push(c);
     });
     req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch { reject(httpError(400, "JSON inválido.")); } });
@@ -327,6 +332,20 @@ async function api(req, res, route, url) {
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie(token, SESSION_MS / 1000) });
   }
 
+  // ── Permutas: el formulario público de la web (no pide sesión) ──
+  if (route === "/api/permutas" && method === "POST") {
+    const ip = req.socket.remoteAddress || "?";
+    const hora = Date.now() - 60 * 60 * 1000;
+    const previos = (envios.get(ip) || []).filter(t => t > hora);
+    if (previos.length >= 5) throw httpError(429, "Ya recibimos varias consultas desde tu conexión. Probá de nuevo en un rato o escribinos por WhatsApp.");
+    const body = await readJson(req, MAX_PERMUTA);
+    // Campo trampa: es invisible para las personas; si viene completo es un robot. Se responde ok sin guardar.
+    if (body.sitio) return send(res, 200, { ok: true });
+    const r = permutas.crear(body, { anioActual: +ahoraArgentina().anio });
+    envios.set(ip, [...previos, Date.now()]);
+    return send(res, 200, { ok: true, id: r.id });
+  }
+
   const token = sessionToken(req);
   if (route === "/api/logout" && method === "POST") {
     if (token) sessions.delete(token);
@@ -334,6 +353,21 @@ async function api(req, res, route, url) {
   }
   // De acá en adelante todo requiere haber iniciado sesión.
   if (!token) throw httpError(401, "Tenés que iniciar sesión.");
+
+  // ── Permutas: lo que ve el panel ──
+  if (route === "/api/permutas" && method === "GET") return send(res, 200, permutas.listar());
+  const mp = /^\/api\/permutas\/([^/]+)(?:\/(eliminar|fotos\/([^/]+)))?$/.exec(route);
+  if (mp) {
+    const [, id, accion, foto] = mp;
+    if (foto && method === "GET") {
+      const f = permutas.foto(id, foto);
+      if (!f) throw httpError(404, "No encontrada.");
+      const buf = fs.readFileSync(f);
+      return send(res, 200, buf, { "Content-Type": MIME[path.extname(f)], "Cache-Control": "private, max-age=3600" });
+    }
+    if (accion === "eliminar" && method === "POST") { permutas.eliminar(id); return send(res, 200, { ok: true }); }
+    if (!accion && method === "POST") { const body = await readJson(req); return send(res, 200, permutas.actualizar(id, body)); }
+  }
 
   // ── Publicaciones ──
   if (route === "/api/cars" && method === "GET") {
