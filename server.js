@@ -10,7 +10,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { crearAlmacen, escribirAtomico } = require("./lib/almacen");
+const { crearAlmacen, escribirAtomico, reintentar } = require("./lib/almacen");
 const { crearDocumentos } = require("./lib/documentos");
 const { ahoraArgentina } = require("./lib/fechas");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
@@ -32,7 +32,6 @@ const ROOT = __dirname;
 const DATA_DIR = path.resolve(ROOT, arg("datos") || process.env.MASIV_DATOS || "data");
 const IMG_DIR = path.resolve(ROOT, arg("img") || process.env.MASIV_IMG || "img");
 const DATA_FILE = path.join(DATA_DIR, "cars.js");
-const TRASH_DIR = path.join(DATA_DIR, "papelera");
 // Configuración pública de la web (el WhatsApp del salón). La escribe el panel; la lee index.html.
 const CONFIG_FILE = path.join(DATA_DIR, "config.js");
 const WHATSAPP_DEFECTO = "5491139195883";
@@ -53,7 +52,7 @@ const ESTADOS = ["disponible", "senado"];
 
 const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
 // Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
-const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas"), papelera: path.join(DATA_DIR, "privado", "papelera", "permutas") });
+const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas") });
 const MAX_PERMUTA = 60 * 1024 * 1024;
 const envios = new Map(); // ip -> horarios de las últimas consultas de permuta
 // `autosParaDocumentos` (más abajo) es lo que los documentos pueden hacer con los autos: buscarlos,
@@ -209,14 +208,8 @@ function cleanFields(d) {
   };
 }
 
-// Nada se borra de verdad: lo que se elimina desde el panel va a data/papelera.
-function moveToTrash(src, ...destParts) {
-  if (!fs.existsSync(src)) return;
-  const dest = path.join(TRASH_DIR, ...destParts);
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
-  try { fs.renameSync(src, dest); }
-  catch { fs.cpSync(src, dest, { recursive: true }); fs.rmSync(src, { recursive: true, force: true }); }
-}
+// Eliminar desde el panel borra de verdad: no queda copia en el disco.
+function borrar(ruta) { reintentar(() => fs.rmSync(ruta, { recursive: true, force: true })); }
 function stamp() { return new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19); }
 
 function imageExt(buf) {
@@ -253,9 +246,8 @@ function savePhotos(slug, photos, cover, previous) {
 
   if (previous) {
     const before = new Set([...(previous.photos || []), previous.cover].filter(Boolean));
-    const t = stamp();
     for (const old of before) {
-      if (old !== coverName && !kept.includes(old) && PHOTO_NAME.test(old)) moveToTrash(path.join(dir, old), slug, t + "_" + old);
+      if (old !== coverName && !kept.includes(old) && PHOTO_NAME.test(old)) borrar(path.join(dir, old));
     }
   }
   return { photos: kept, cover: coverName };
@@ -467,14 +459,11 @@ async function api(req, res, route, url) {
     if (method === "DELETE") {
       if (vendido) throw httpError(400, "Un auto vendido no se puede eliminar: tiene sus documentos de venta.");
       const [gone] = cars.splice(idx, 1);
-      const priv = leerPrivados(), privGone = priv[gone.slug] || null;
+      const priv = leerPrivados();
       delete priv[gone.slug];
       writeCars(cars);
       escribirPrivados(priv);
-      const t = stamp();
-      moveToTrash(path.join(IMG_DIR, gone.slug), t + "_" + gone.slug);
-      fs.mkdirSync(TRASH_DIR, { recursive: true });
-      fs.writeFileSync(path.join(TRASH_DIR, t + "_" + gone.slug + ".json"), JSON.stringify({ ...gone, privado: privGone }, null, 2), "utf8");
+      borrar(path.join(IMG_DIR, gone.slug));
       return send(res, 200, { ok: true });
     }
   }

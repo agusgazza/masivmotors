@@ -515,7 +515,7 @@ test("permutas: un robot que completa el campo trampa recibe ok pero no se guard
   assert.equal((await api("GET", "/api/permutas")).json.length, antes);
 });
 
-test("permutas: el panel las lista (la más nueva primero), ve las fotos, cambia el estado y las elimina a la papelera", async () => {
+test("permutas: el panel las lista (la más nueva primero), ve las fotos, cambia el estado y las elimina del todo", async () => {
   const lista = (await api("GET", "/api/permutas")).json;
   assert.ok(lista.length >= 2);
   assert.ok(lista[0].creado >= lista[1].creado);
@@ -530,7 +530,8 @@ test("permutas: el panel las lista (la más nueva primero), ve las fotos, cambia
   assert.equal((await api("POST", `/api/permutas/${id}`, { estado: "inventado" })).status, 400);
   assert.equal((await api("POST", `/api/permutas/${id}/eliminar`)).status, 200);
   assert.ok(!(await api("GET", "/api/permutas")).json.some(c => c.id === id));
-  assert.ok(fs.existsSync(path.join(PRIV, "papelera", "permutas", id, "consulta.json")));
+  assert.ok(!fs.existsSync(path.join(PRIV, "permutas", id)));
+  assert.ok(!fs.existsSync(path.join(PRIV, "papelera")));
 });
 
 test("permutas: más de 5 consultas por hora desde la misma conexión se frenan", async () => {
@@ -552,4 +553,19 @@ test("WhatsApp: el panel lo configura (se acomoda el formato) y la web lo lee de
   assert.equal((await api("PUT", "/api/config", { whatsapp: "1234" })).status, 400);
   assert.equal((await api("GET", "/api/config")).json.whatsapp, "5492944123456");
   assert.match((await crudo(srv.puerto, "/data/config.js")).text, /window\.MASIV_CONFIG = \{"whatsapp":"5492944123456"\};/);
+});
+
+test("eliminar una publicación borra del todo sus fotos y sus datos privados (sin papelera); quitar una foto la borra", async () => {
+  const c = (await api("POST", "/api/cars", { brand: "Fiat", model: "Palio", ver: "1.4", year: 2012, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [{ data: JPG }, { data: PNG }], cover: null, dominio: "" })).json;
+  const dir = path.join(IMG, c.slug);
+  assert.equal(fs.readdirSync(dir).length, 2);
+  const quitada = c.photos[1];
+  const r = await api("PUT", "/api/cars/" + c.slug, { ...c, photos: [c.photos[0]], cover: c.photos[0] });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(!fs.existsSync(path.join(dir, quitada)));
+  assert.equal((await api("DELETE", "/api/cars/" + c.slug)).status, 200);
+  assert.ok(!fs.existsSync(dir));
+  assert.ok(!leerCars().some(x => x.slug === c.slug));
+  assert.ok(!(c.slug in priv("autos.json")));
+  assert.ok(!fs.existsSync(path.join(DATOS, "papelera")));
 });

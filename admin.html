@@ -321,7 +321,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 
 <div class="modal" id="modal" hidden><div>
   <p id="m-text"></p>
-  <div class="row"><button class="btn danger" id="m-ok" type="button">Eliminar</button><button class="btn ghost" id="m-no" type="button">Cancelar</button></div>
+  <div class="row"><button class="btn danger" id="m-ok" type="button">Eliminar definitivamente</button><button class="btn ghost" id="m-no" type="button">Cancelar</button></div>
 </div></div>
 
 <div class="modal" id="modal-anular" hidden><div>
@@ -423,7 +423,7 @@ $("#list").addEventListener("click", async e => {
   } catch (err) { toast(err.message); }
 });
 function askDelete(c){
-  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Deja de verse en la página. Las fotos y los datos quedan guardados en la carpeta data/papelera por si hace falta recuperarlos. Sus documentos se conservan.`;
+  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Se borran definitivamente la publicación, sus fotos, la patente y el precio: no se puede deshacer. Los recibos que ya se generaron se conservan.`;
   $("#modal").hidden = false;
   $("#m-ok").onclick = async () => {
     $("#modal").hidden = true;
@@ -510,7 +510,7 @@ $("#perm-list").addEventListener("click", async e => {
   // Al responder, una consulta nueva pasa sola a "Contactado".
   if (e.target.closest("[data-wa-perm]") && p.estado === "nueva") { guardarPermuta(p.id, { estado: "contactado" }).then(pintarPermutas).catch(err => toast(err.message)); }
   if (e.target.closest("[data-del-perm]")) {
-    $("#m-text").textContent = `¿Eliminar la consulta de ${p.contacto.nombre} por su ${p.vehiculo.marca} ${p.vehiculo.modelo}? Deja de verse acá. Los datos y las fotos quedan en data/privado/papelera por si hace falta recuperarlos.`;
+    $("#m-text").textContent = `¿Eliminar la consulta de ${p.contacto.nombre} por su ${p.vehiculo.marca} ${p.vehiculo.modelo}? Se borran definitivamente sus datos y sus fotos: no se puede deshacer.`;
     $("#modal").hidden = false;
     $("#m-ok").onclick = async () => {
       $("#modal").hidden = true;

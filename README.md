@@ -28,7 +28,7 @@ Hace falta tener [Node.js](https://nodejs.org) instalado.
 
 El usuario y la contraseña por defecto están al principio de `server.js`. Para no usar los de por defecto, definí las variables de entorno `ADMIN_USER` y `ADMIN_PASS` antes de iniciar el servidor (obligatorio si el sitio se publica en internet).
 
-Lo que se elimina desde el panel no se borra: va a `data/papelera/`, que no se sube al repo.
+**Eliminar desde el panel borra de verdad** (publicaciones con sus fotos, fotos quitadas de una publicación y consultas de permuta): no queda copia y no se puede deshacer. Por eso el panel pide confirmación. Los recibos y documentos ya generados no se borran nunca.
 
 ## Datos privados: dónde quedan
 
@@ -105,7 +105,7 @@ La web tiene una sección **Permutas** ("¿No sabés qué querés?") con un form
 
 - Las fotos se achican en el navegador antes de enviarse (lado mayor 1600 px), así suben rápido desde el celular.
 - Cada consulta se guarda en **`data/privado/permutas/<fecha-hora-código>/`**: `consulta.json` y las fotos. Es privado como el resto de `data/privado/`: no se sube al repo y el servidor no lo sirve por URL.
-- En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña). Desde ahí se responde por WhatsApp con un mensaje armado, se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció. Al responder, una consulta nueva pasa sola a Contactado. Eliminar la manda a `data/privado/papelera/permutas/`.
+- En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña). Desde ahí se responde por WhatsApp con un mensaje armado, se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció. Al responder, una consulta nueva pasa sola a Contactado. Eliminar la borra del todo, con sus fotos.
 - Protección contra abuso: hasta 5 consultas por hora desde una misma conexión, solo imágenes de verdad (JPG, PNG o WebP) y un campo invisible que descarta los envíos de robots.
 
 Al enviar, además de guardarse en el panel, se abre WhatsApp con un resumen de todo lo que completó la persona, para que la conversación siga por ahí.
