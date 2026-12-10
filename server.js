@@ -15,6 +15,7 @@ const { crearDocumentos } = require("./lib/documentos");
 const { ahoraArgentina } = require("./lib/fechas");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
+const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cambiá estos dos valores antes de publicar el sitio en internet.
@@ -32,6 +33,16 @@ const DATA_DIR = path.resolve(ROOT, arg("datos") || process.env.MASIV_DATOS || "
 const IMG_DIR = path.resolve(ROOT, arg("img") || process.env.MASIV_IMG || "img");
 const DATA_FILE = path.join(DATA_DIR, "cars.js");
 const TRASH_DIR = path.join(DATA_DIR, "papelera");
+// Configuración pública de la web (el WhatsApp del salón). La escribe el panel; la lee index.html.
+const CONFIG_FILE = path.join(DATA_DIR, "config.js");
+const WHATSAPP_DEFECTO = "5491139195883";
+function leerConfig() {
+  try { const t = fs.readFileSync(CONFIG_FILE, "utf8"); return { whatsapp: WHATSAPP_DEFECTO, ...JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)) }; }
+  catch { return { whatsapp: WHATSAPP_DEFECTO }; }
+}
+function escribirConfig(c) {
+  escribirAtomico(CONFIG_FILE, "// Configuración de la web. La escribe el panel admin (pestaña WhatsApp); no hace falta editarla a mano.\n// Es pública: solo lleva lo que se puede ver en la página.\nwindow.MASIV_CONFIG = " + JSON.stringify(c) + ";\n");
+}
 const DATA_HEADER = "// Publicaciones de Masiv Motors. Este archivo lo escribe el panel admin; no hace falta editarlo a mano.\n// Es público: nunca pongas acá patentes, precios ni datos de compradores (van en data/privado/).\n";
 const MAX_BODY = 150 * 1024 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -492,6 +503,17 @@ async function api(req, res, route, url) {
     return send(res, 200, lista.sort((a, b) => a.hasta.localeCompare(b.hasta)));
   }
 
+  // ── WhatsApp de la web ──
+  if (route === "/api/config" && method === "GET") return send(res, 200, leerConfig());
+  if (route === "/api/config" && method === "PUT") {
+    const body = await readJson(req);
+    const whatsapp = normalizarWhatsapp(body.whatsapp);
+    if (!whatsapp) throw httpError(400, "Revisá el número: tiene que ser un celular argentino con código de área, por ejemplo 11 3919-5883.");
+    const c = { ...leerConfig(), whatsapp };
+    escribirConfig(c);
+    return send(res, 200, c);
+  }
+
   // ── Empresa (datos que van en los documentos, logos y numeración) ──
   if (route === "/api/empresa" && method === "GET") return send(res, 200, documentos.empresa());
   if (route === "/api/empresa" && method === "PUT") {
@@ -558,6 +580,7 @@ const server = http.createServer((req, res) => {
   if (route === "/" || route === "/index.html") return serveFile(res, path.join(ROOT, "index.html"));
   if (route === "/admin" || route === "/admin.html") return serveFile(res, path.join(ROOT, "admin.html"));
   if (route === "/data/cars.js") return serveFile(res, DATA_FILE);
+  if (route === "/data/config.js") { if (!fs.existsSync(CONFIG_FILE)) escribirConfig(leerConfig()); return serveFile(res, CONFIG_FILE); }
   if (route.startsWith("/img/")) {
     const file = path.normalize(path.join(IMG_DIR, route.slice(5)));
     const ext = path.extname(file).toLowerCase();

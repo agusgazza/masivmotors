@@ -7,6 +7,7 @@ Sitio web de Masiv Motors (usados seleccionados, Av. La Plata 1365, CABA) con un
 | Archivo | Qué es |
 | --- | --- |
 | `index.html` | La página pública. Es HTML estático: se puede abrir con doble clic. |
+| `data/config.js` | El WhatsApp de la web. Lo escribe el panel (pestaña WhatsApp). |
 | `data/cars.js` | Las publicaciones. **Es público**: lo escribe el panel y nunca lleva patente, precio ni datos de compradores. |
 | `data/privado/` | **Datos privados** (ver abajo). No se sube al repo y el servidor no lo sirve nunca. |
 | `img/<auto>/` | Las fotos de cada publicación. |
@@ -54,7 +55,7 @@ Conviene tener una copia de seguridad de esa carpeta. Si el proyecto está en On
 
 La web no muestra precios. Cada auto tiene un botón "Consultar precio" que abre WhatsApp con un mensaje que identifica el auto por su código, por ejemplo: "Hola, quiero consultar el precio del Volkswagen Suran 1.6 Comfortline 2011 (código 1)".
 
-El número de WhatsApp está al principio del script de `index.html` (`const WHATSAPP`).
+El número de WhatsApp se cambia desde el panel, en la pestaña **WhatsApp** (acepta el número escrito de cualquier forma: con o sin 0, 15, +54 o espacios). Se guarda en `data/config.js`, que es público y lo lee la página. Si ese archivo no carga, la página usa el número de respaldo que está al principio del script de `index.html`.
 
 Cada auto tiene un código público que se asigna solo al crearlo. Nunca se reutiliza el de un auto eliminado.
 
@@ -107,7 +108,9 @@ La web tiene una sección **Permutas** ("¿No sabés qué querés?") con un form
 - En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña). Desde ahí se responde por WhatsApp con un mensaje armado, se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció. Al responder, una consulta nueva pasa sola a Contactado. Eliminar la manda a `data/privado/papelera/permutas/`.
 - Protección contra abuso: hasta 5 consultas por hora desde una misma conexión, solo imágenes de verdad (JPG, PNG o WebP) y un campo invisible que descarta los envíos de robots.
 
-**Importante:** el formulario necesita que la web la sirva `server.js` (igual que el panel). Si `index.html` se abre con doble clic, o si la web se publica como sitio estático sin el servidor, el formulario no puede enviar y le ofrece a la persona mandar las fotos por WhatsApp.
+Al enviar, además de guardarse en el panel, se abre WhatsApp con un resumen de todo lo que completó la persona, para que la conversación siga por ahí.
+
+**Importante:** para que las fotos lleguen al panel, la web la tiene que servir `server.js` (igual que el panel). Si `index.html` se abre con doble clic, o si la web se publica como sitio estático sin el servidor, igual se abre WhatsApp con el resumen y se le pide a la persona que mande las fotos por el chat.
 
 ## Pruebas
 

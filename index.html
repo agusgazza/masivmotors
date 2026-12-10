@@ -438,7 +438,7 @@ main>section[id]{scroll-margin-top:64px}
         <h2 class="display">¿No sabés qué querés?</h2>
         <p class="perm-lead">Contanos qué tenés para permutar y te ayudamos a encontrar tu próximo auto.</p>
         <ol class="perm-steps">
-          <li><b>Nos mandás fotos y datos</b><span>Con el formulario, en dos minutos.</span></li>
+          <li><b>Nos mandás fotos y datos</b><span>Con el formulario, y seguimos por WhatsApp.</span></li>
           <li><b>Lo tasamos</b><span>Revisamos tu auto y te pasamos un valor de toma.</span></li>
           <li><b>Te proponemos opciones</b><span>Del stock, según lo que buscás y lo que querés sumar.</span></li>
         </ol>
@@ -498,8 +498,8 @@ main>section[id]{scroll-margin-top:64px}
 
         <p class="perr" id="p-err" role="alert"></p>
         <div class="psend">
-          <button class="btn" type="submit" id="p-btn">Enviar para tasar</button>
-          <span class="fine">Usamos tus datos solo para responderte. Te contestamos por WhatsApp.</span>
+          <button class="btn" type="submit" id="p-btn">Enviar por WhatsApp</button>
+          <span class="fine">Se abre WhatsApp con el resumen para que nos lo mandes. Usamos tus datos solo para responderte.</span>
         </div>
       </form>
 
@@ -507,7 +507,7 @@ main>section[id]{scroll-margin-top:64px}
         <span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>
         <h3 class="display" id="p-ok-t">¡Listo!</h3>
         <p id="p-ok-p"></p>
-        <div class="psend"><a class="btn" href="#stock">Mirar el stock mientras tanto</a><button type="button" class="btn ghost" id="p-otra">Enviar otro auto</button></div>
+        <div class="psend"><a class="btn" id="p-wa" href="#" target="_blank" rel="noopener">Abrir WhatsApp</a><a class="btn ghost" href="#stock">Ver el stock</a><button type="button" class="btn ghost" id="p-otra">Enviar otro auto</button></div>
       </div>
     </div>
   </section>
@@ -590,10 +590,12 @@ main>section[id]{scroll-margin-top:64px}
   <div></div>
 </div>
 
+<script src="data/config.js"></script>
 <script src="data/cars.js"></script>
 <script>
-// Número de WhatsApp del salón, con código de país y sin signos (ej. "5491122334455").
-const WHATSAPP = "5491139195883";
+// Número de WhatsApp del salón: se configura en el panel admin (pestaña WhatsApp) y llega en data/config.js.
+// Este es el de respaldo, por si ese archivo no carga.
+const WHATSAPP = (window.MASIV_CONFIG && /^\d{10,15}$/.test(window.MASIV_CONFIG.whatsapp) && window.MASIV_CONFIG.whatsapp) || "5491139195883";
 
 // Las publicaciones se cargan desde data/cars.js (lo escribe el panel admin). No llevan precio: se consulta por WhatsApp.
 
@@ -723,13 +725,37 @@ function renderGrid(){
     return false;
   };
 
-  const sinServidor = () => { err.innerHTML = `El formulario no se pudo enviar desde acá. Mandanos las fotos y los datos por <a href="${waLink("Hola! Quería consultar por una permuta.")}" target="_blank" rel="noopener" style="color:inherit">WhatsApp</a> y te respondemos enseguida.`; };
+  // Resumen para WhatsApp con lo que completó (solo los campos con algo).
+  const resumen = conFotos => {
+    const auto = [v("marca"), v("modelo"), v("version"), v("anio")].filter(Boolean).join(" ");
+    const extra = [["Estado", v("estado")], ["Caja", v("caja")], ["Combustible", v("combustible")], ["Color", v("color")], ["Dueños", v("duenos")], ["A mi nombre", v("titular")], ["VTV", v("vtv")]].filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join(" · ");
+    const busca = [tipo, form.busca.value.trim()].filter(Boolean).join(", ");
+    return [
+      `Hola! Quiero permutar mi ${auto}, ${v("km")} km.`,
+      extra, form.detalles.value.trim() && "Detalles: " + form.detalles.value.trim(),
+      busca && "Busco: " + busca, v("suma") && "Puedo sumar: " + v("suma"),
+      `Soy ${v("nombre")}.`,
+      conFotos ? "Ya les cargué las fotos en la web." : "Te mando las fotos por acá.",
+    ].filter(Boolean).join("\n");
+  };
+  let ventana = null; // se abre al tocar Enviar (si se abre después, el navegador la bloquea)
+  const irAWhatsapp = conFotos => {
+    const link = waLink(resumen(conFotos));
+    $("#p-wa").href = link;
+    if (ventana && !ventana.closed) ventana.location.href = link; else ventana = null;
+    $("#p-ok-t").textContent = `¡Listo, ${v("nombre").split(" ")[0]}!`;
+    $("#p-ok-p").textContent = conFotos
+      ? `Recibimos los datos y las fotos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. ${ventana ? "Te abrimos WhatsApp con el resumen: mandalo y seguimos por ahí." : "Abrí WhatsApp y mandanos el resumen para seguir por ahí."}`
+      : `${ventana ? "Te abrimos WhatsApp" : "Abrí WhatsApp"} con los datos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. Mandá el mensaje y adjuntá ahí las fotos del auto.`;
+    form.hidden = true; $("#p-ok").hidden = false; $("#p-ok").focus();
+  };
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
     err.textContent = "";
     if (!revisar()) return;
-    if (location.protocol === "file:") return sinServidor();
+    ventana = window.open("about:blank", "_blank");
+    if (location.protocol === "file:") return irAWhatsapp(false);
     btn.disabled = true; btn.textContent = "Preparando fotos…";
     try {
       const datos = await Promise.all(fotos.map(f => achicar(f.file)));
@@ -742,14 +768,14 @@ function renderGrid(){
       };
       const r = await fetch("/api/permutas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (r.status === 404 || r.status === 405) return sinServidor();
-      if (!r.ok) { err.textContent = j.error || "No se pudo enviar. Probá de nuevo."; return; }
-      $("#p-ok-t").textContent = `¡Listo, ${v("nombre").split(" ")[0]}!`;
-      $("#p-ok-p").textContent = `Recibimos los datos de tu ${v("marca")} ${v("modelo")} ${v("anio")}. Lo vamos a mirar y te escribimos por WhatsApp al ${v("telefono")} con una tasación y opciones del stock.`;
-      form.hidden = true; $("#p-ok").hidden = false; $("#p-ok").focus();
+      // Sin servidor (web publicada como sitio estático): igual sigue por WhatsApp, con las fotos en el chat.
+      if (r.status === 404 || r.status === 405) return irAWhatsapp(false);
+      if (!r.ok) { if (ventana) ventana.close(); ventana = null; err.textContent = j.error || "No se pudo enviar. Probá de nuevo."; return; }
+      irAWhatsapp(true);
     } catch (x) {
-      if (x instanceof TypeError) sinServidor(); else err.textContent = x.message;
-    } finally { btn.disabled = false; btn.textContent = "Enviar para tasar"; }
+      if (x instanceof TypeError) irAWhatsapp(false);
+      else { if (ventana) ventana.close(); ventana = null; err.textContent = x.message; }
+    } finally { btn.disabled = false; btn.textContent = "Enviar por WhatsApp"; }
   });
 
   $("#p-otra").addEventListener("click", () => {

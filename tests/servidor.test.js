@@ -538,3 +538,18 @@ test("permutas: más de 5 consultas por hora desde la misma conexión se frenan"
   for (let i = 0; i < 6; i++) ultimo = await enviarPermuta(permuta());
   assert.equal(ultimo.status, 429);
 });
+
+// ── WhatsApp de la web ───────────────────────────────────────────────────────
+test("WhatsApp: el panel lo configura (se acomoda el formato) y la web lo lee de data/config.js", async () => {
+  assert.equal((await cliente(srv.base)("PUT", "/api/config", { whatsapp: "11 2222-3333" })).status, 401);
+  const def = await crudo(srv.puerto, "/data/config.js");
+  assert.equal(def.status, 200);
+  assert.match(def.text, /"whatsapp":"5491139195883"/);
+  for (const [entrada, esperado] of [["011 15 2222-3333", "5491122223333"], ["+54 9 351 444-1234", "5493514441234"], ["2944 15 12-3456", "5492944123456"]]) {
+    const r = await api("PUT", "/api/config", { whatsapp: entrada });
+    assert.equal(r.json.whatsapp, esperado, entrada);
+  }
+  assert.equal((await api("PUT", "/api/config", { whatsapp: "1234" })).status, 400);
+  assert.equal((await api("GET", "/api/config")).json.whatsapp, "5492944123456");
+  assert.match((await crudo(srv.puerto, "/data/config.js")).text, /window\.MASIV_CONFIG = \{"whatsapp":"5492944123456"\};/);
+});

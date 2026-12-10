@@ -178,6 +178,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <button type="button" data-ir="v-garantias">Garantías vigentes</button>
     <button type="button" data-ir="v-permutas">Permutas <span class="nuevas" id="perm-n" hidden></span></button>
     <button type="button" data-ir="v-empresa">Datos de la empresa</button>
+    <button type="button" data-ir="v-whatsapp">WhatsApp</button>
   </nav>
 
   <!-- ── Señas vigentes ── -->
@@ -206,6 +207,17 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     </div>
     <div class="list" id="perm-list"></div>
   </section>
+
+  <!-- ── WhatsApp de la web ── -->
+  <form id="v-whatsapp" data-vista hidden>
+    <div><h1>WhatsApp de la web</h1><p class="hint">Todos los botones de WhatsApp de la página (consultar precio, financiación, visitas, el botón flotante y el formulario de permutas) llevan a este número.</p></div>
+    <div class="form" style="max-width:520px">
+      <label class="full"><b>Número de WhatsApp</b><input id="wa-num" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 3919-5883"><span class="hint">Con código de área. Puede ir con o sin 0, 15, +54 o espacios: se acomoda solo.</span></label>
+    </div>
+    <p class="hint" id="wa-actual"></p>
+    <p class="err" id="wa-err"></p>
+    <div class="row"><button class="btn" id="wa-save">Guardar</button><a class="btn ghost" id="wa-probar" href="#" target="_blank" rel="noopener">Probar el número</a></div>
+  </form>
 
   <!-- ── Lista de publicaciones ── -->
   <section id="v-list" data-vista>
@@ -363,7 +375,7 @@ const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCort
 
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-ir]"); if (!b) return;
-  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa}[b.dataset.ir];
+  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa, "v-whatsapp": abrirWhatsapp}[b.dataset.ir];
   ed = null; ir().catch(err => toast(err.message));
 });
 
@@ -420,6 +432,24 @@ function askDelete(c){
 }
 $("#m-no").onclick = () => $("#modal").hidden = true;
 
+
+
+// ── WhatsApp de la web ──
+const waLindo = n => n ? `+${n.slice(0, 2)} ${n.slice(2, 3)} ${n.slice(3, -8)} ${n.slice(-8, -4)}-${n.slice(-4)}` : "";
+function mostrarWhatsapp(n){
+  $("#wa-actual").innerHTML = `Número actual de la web: <b>${esc(waLindo(n))}</b>`;
+  $("#wa-probar").href = `https://wa.me/${n}?text=${encodeURIComponent("Prueba del WhatsApp de la web de Masiv Motors")}`;
+}
+async function abrirWhatsapp(){
+  const c = await call("GET", "/api/config");
+  $("#wa-num").value = waLindo(c.whatsapp); $("#wa-err").textContent = ""; mostrarWhatsapp(c.whatsapp);
+  ed = null; vista("v-whatsapp");
+}
+$("#v-whatsapp").addEventListener("submit", async e => {
+  e.preventDefault(); $("#wa-err").textContent = "";
+  try { const c = await call("PUT", "/api/config", { whatsapp: $("#wa-num").value }); $("#wa-num").value = waLindo(c.whatsapp); mostrarWhatsapp(c.whatsapp); toast("Listo: la web ya usa este número"); }
+  catch (err) { $("#wa-err").textContent = err.message; }
+});
 
 // ── permutas ──
 let permutas = [];
