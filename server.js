@@ -16,10 +16,13 @@ const { ahoraArgentina, sumarDias } = require("./lib/fechas");
 const { miles } = require("./lib/letras");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
+const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
-// Cambiá estos dos valores antes de publicar el sitio en internet.
+// Cada persona entra con su usuario (ver lib/usuarios.js). Estos dos valores solo se usan para crear el
+// primer administrador, la primera vez que arranca el servidor. Antes de publicar en internet, definí
+// ADMIN_USER y ADMIN_PASS (o cambiá la clave desde el panel).
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "masiv-1365";
 
@@ -52,6 +55,7 @@ const DOMINIO = /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/;
 const ESTADOS = ["disponible", "senado"];
 
 const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
+const usuarios = crearUsuarios({ almacen, inicial: { usuario: ADMIN_USER, clave: ADMIN_PASS } });
 // Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
 const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas") });
 const MAX_PERMUTA = 60 * 1024 * 1024;
@@ -324,15 +328,18 @@ function savePhotos(slug, photos, cover, previous) {
 }
 
 // ── Sesiones ─────────────────────────────────────────────────────────────────
-const sessions = new Map();
+const sessions = new Map(); // token -> {exp, usuarioId}
 const failures = new Map();
-const sameText = (a, b) => crypto.timingSafeEqual(crypto.createHash("sha256").update(String(a)).digest(), crypto.createHash("sha256").update(String(b)).digest());
 function sessionToken(req) {
   const m = /(?:^|;\s*)masiv_admin=([a-f0-9]{64})/.exec(req.headers.cookie || "");
   if (!m) return null;
-  const exp = sessions.get(m[1]);
-  if (!exp || exp < Date.now()) { sessions.delete(m[1]); return null; }
+  const s = sessions.get(m[1]);
+  if (!s || s.exp < Date.now()) { sessions.delete(m[1]); return null; }
   return m[1];
+}
+// Cierra las sesiones abiertas de un usuario (al desactivarlo o cambiarle la clave), menos la indicada.
+function cerrarSesionesDe(usuarioId, excepto) {
+  for (const [t, s] of sessions) if (s.usuarioId === usuarioId && t !== excepto) sessions.delete(t);
 }
 const cookie = (value, maxAge) => `masiv_admin=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 
@@ -411,14 +418,17 @@ async function api(req, res, route, url) {
   // A cross-site page can't make these requests: the cookie is SameSite=Strict and bodies must be JSON.
   if (method !== "GET" && req.headers.origin && req.headers.origin.replace(/^https?:\/\//, "") !== req.headers.host) throw httpError(403, "Origen no permitido.");
 
-  if (route === "/api/session" && method === "GET") return send(res, 200, { ok: !!sessionToken(req) });
+  if (route === "/api/session" && method === "GET") {
+    const t = sessionToken(req), u = t ? usuarios.obtener(sessions.get(t).usuarioId) : null;
+    return send(res, 200, u && u.activo ? { ok: true, usuario: u } : { ok: false });
+  }
 
   if (route === "/api/login" && method === "POST") {
     const ip = req.socket.remoteAddress || "?";
     const f = failures.get(ip) || { n: 0, until: 0 };
     if (f.until > Date.now()) throw httpError(429, "Demasiados intentos. Esperá unos minutos y probá de nuevo.");
     const body = await readJson(req);
-    const ok = sameText(body.user, ADMIN_USER) & sameText(body.pass, ADMIN_PASS);
+    const ok = usuarios.login(body.user, body.pass);
     if (!ok) {
       f.n++;
       if (f.n >= 5) { f.n = 0; f.until = Date.now() + 5 * 60 * 1000; }
@@ -427,8 +437,9 @@ async function api(req, res, route, url) {
     }
     failures.delete(ip);
     const token = crypto.randomBytes(32).toString("hex");
-    sessions.set(token, Date.now() + SESSION_MS);
-    return send(res, 200, { ok: true }, { "Set-Cookie": cookie(token, SESSION_MS / 1000) });
+    sessions.set(token, { exp: Date.now() + SESSION_MS, usuarioId: ok.id });
+    usuarios.registrarAcceso(ok.id);
+    return send(res, 200, { ok: true, usuario: ok }, { "Set-Cookie": cookie(token, SESSION_MS / 1000) });
   }
 
   // ── Permutas: el formulario público de la web (no pide sesión) ──
@@ -456,8 +467,29 @@ async function api(req, res, route, url) {
     if (token) sessions.delete(token);
     return send(res, 200, { ok: true }, { "Set-Cookie": cookie("", 0) });
   }
-  // De acá en adelante todo requiere haber iniciado sesión.
+  // De acá en adelante todo requiere haber iniciado sesión, con un usuario activo.
   if (!token) throw httpError(401, "Tenés que iniciar sesión.");
+  const yo = usuarios.obtener(sessions.get(token).usuarioId);
+  if (!yo || !yo.activo) { sessions.delete(token); throw httpError(401, "Tu usuario no está activo. Hablá con el administrador."); }
+  // Ver es para todos; cada cambio pide su permiso.
+  const exigir = (permiso, que) => { if (!yo.permisos.includes(permiso)) throw httpError(403, `Tu usuario no tiene permiso para ${que}.`); };
+
+  // ── Usuarios ──
+  if (route === "/api/mi-clave" && method === "POST") {
+    const body = await readJson(req);
+    usuarios.cambiarMiClave(yo.id, body.actual, body.nueva);
+    cerrarSesionesDe(yo.id, token);
+    return send(res, 200, { ok: true });
+  }
+  if (route === "/api/usuarios" && method === "GET") { exigir("usuarios", "ver los usuarios"); return send(res, 200, { usuarios: usuarios.listar(), permisos: PERMISOS, perfiles: PERFILES, yo: yo.id }); }
+  if (route === "/api/usuarios" && method === "POST") { exigir("usuarios", "crear usuarios"); return send(res, 201, usuarios.crear(await readJson(req), yo)); }
+  const mu = /^\/api\/usuarios\/([a-f0-9]{12})(?:\/(clave))?$/.exec(route);
+  if (mu && (method === "PUT" || method === "POST")) {
+    exigir("usuarios", "cambiar usuarios");
+    const body = await readJson(req);
+    if (mu[2] === "clave" && method === "POST") { const u = usuarios.cambiarClave(mu[1], body.clave); cerrarSesionesDe(mu[1], token); return send(res, 200, u); }
+    if (!mu[2] && method === "PUT") { const u = usuarios.editar(mu[1], body, yo); if (!u.activo) cerrarSesionesDe(u.id); return send(res, 200, u); }
+  }
 
   // ── Permutas: lo que ve el panel ──
   if (route === "/api/permutas" && method === "GET") return send(res, 200, permutas.listar());
@@ -470,8 +502,8 @@ async function api(req, res, route, url) {
       const buf = fs.readFileSync(f);
       return send(res, 200, buf, { "Content-Type": MIME[path.extname(f)], "Cache-Control": "private, max-age=3600" });
     }
-    if (accion === "eliminar" && method === "POST") { permutas.eliminar(id); return send(res, 200, { ok: true }); }
-    if (!accion && method === "POST") { const body = await readJson(req); return send(res, 200, permutas.actualizar(id, body)); }
+    if (accion === "eliminar" && method === "POST") { exigir("permutas", "eliminar consultas de permuta"); permutas.eliminar(id); return send(res, 200, { ok: true }); }
+    if (!accion && method === "POST") { exigir("permutas", "modificar consultas de permuta"); const body = await readJson(req); return send(res, 200, permutas.actualizar(id, body)); }
   }
 
   // ── Publicaciones ──
@@ -483,6 +515,7 @@ async function api(req, res, route, url) {
   // Pausar o volver a publicar un auto (sigue en el panel; solo deja de verse en la web).
   const mv = /^\/api\/cars\/([a-z0-9-]+)\/visible$/.exec(route);
   if (mv && method === "POST") {
+    exigir("publicaciones", "pausar o publicar autos");
     const body = await readJson(req);
     const cars = readCars(), c = cars.find(x => x.slug === mv[1]);
     if (!c) throw httpError(404, "Esa publicación ya no está en la web (puede que esté vendida).");
@@ -498,6 +531,7 @@ async function api(req, res, route, url) {
   if (route === "/api/inicio" && method === "GET") return send(res, 200, resumenDelDia());
 
   if (route === "/api/cars" && method === "POST") {
+    exigir("publicaciones", "cargar autos");
     const body = await readJson(req);
     const fields = cleanFields(body);
     if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
@@ -516,6 +550,7 @@ async function api(req, res, route, url) {
   }
 
   if (route === "/api/order" && method === "POST") {
+    exigir("publicaciones", "ordenar autos");
     const body = await readJson(req);
     const cars = readCars();
     const order = Array.isArray(body.slugs) ? body.slugs : [];
@@ -532,6 +567,7 @@ async function api(req, res, route, url) {
     if (idx < 0 && iv < 0) throw httpError(404, "Esa publicación ya no existe.");
     const vendido = idx < 0;
     if (method === "PUT") {
+      exigir("publicaciones", "editar autos");
       const body = await readJson(req);
       const fields = cleanFields(body);
       if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
@@ -551,6 +587,7 @@ async function api(req, res, route, url) {
       return send(res, 200, autosParaDocumentos.obtener(m[1]));
     }
     if (method === "DELETE") {
+      exigir("eliminar", "eliminar autos");
       if (vendido) throw httpError(400, "Un auto vendido no se puede eliminar: tiene sus documentos de venta.");
       const [gone] = cars.splice(idx, 1);
       const priv = leerPrivados();
@@ -576,6 +613,7 @@ async function api(req, res, route, url) {
   // ── WhatsApp de la web ──
   if (route === "/api/config" && method === "GET") return send(res, 200, leerConfig());
   if (route === "/api/config" && method === "PUT") {
+    exigir("configuracion", "cambiar la configuración");
     const body = await readJson(req);
     const whatsapp = normalizarWhatsapp(body.whatsapp);
     if (!whatsapp) throw httpError(400, "Revisá el número: tiene que ser un celular argentino con código de área, por ejemplo 11 3919-5883.");
@@ -587,6 +625,7 @@ async function api(req, res, route, url) {
   // ── Empresa (datos que van en los documentos, logos y numeración) ──
   if (route === "/api/empresa" && method === "GET") return send(res, 200, documentos.empresa());
   if (route === "/api/empresa" && method === "PUT") {
+    exigir("configuracion", "cambiar la configuración");
     const body = await readJson(req);
     const imagenes = {};
     for (const [clave, v] of Object.entries(body.logos || {})) {
@@ -619,15 +658,18 @@ async function api(req, res, route, url) {
     const tipo = documentos.tipo(md[1]);
     const [, , numero, accion] = md;
     const esNumero = /^\d/.test(numero || "");
+    // Preparar, previsualizar y generar documentos pide el permiso de Documentos; verlos e imprimirlos, no.
+    if (numero === "prellenado" || numero === "vista-previa" || (!numero && method === "POST")) exigir("documentos", "generar documentos");
     if (numero === "prellenado" && method === "GET") return send(res, 200, documentos.prellenar(tipo.id, url.searchParams.get("auto") || ""));
     if (numero === "vista-previa" && method === "POST") return send(res, 200, documentos.vistaPrevia(tipo.id, await readJson(req)));
-    if (!numero && method === "POST") return send(res, 201, documentos.generar(tipo.id, await readJson(req)));
+    if (!numero && method === "POST") return send(res, 201, documentos.generar(tipo.id, await readJson(req), { usuario: yo }));
     if (esNumero && !accion && method === "GET") return sendDocumento(res, documentos.obtener(tipo.id, numero), url.searchParams.get("imprimir") === "1");
     if (esNumero && accion === "anular" && method === "POST") {
+      exigir("anular", "anular documentos");
       const body = await readJson(req);
       const motivo = String(body.motivo || "").trim();
       if (!motivo) throw httpError(400, "Escribí el motivo de la anulación.");
-      return send(res, 200, documentos.anular(tipo.id, numero, motivo, { liberarAuto: !!body.liberarAuto }));
+      return send(res, 200, documentos.anular(tipo.id, numero, motivo, { liberarAuto: !!body.liberarAuto, usuario: yo }));
     }
   }
   throw httpError(404, "No encontrado.");

@@ -466,6 +466,86 @@ test("link propio de cada auto: vista previa con foto y nombre, sin precio", asy
   assert.equal((await crudo(srv.puerto, "/auto/<script>")).status, 404);
 });
 
+// ── Usuarios y permisos ──────────────────────────────────────────────────────
+test("usuarios: el primer administrador se crea solo y la clave se guarda cifrada", async () => {
+  const s = (await api("GET", "/api/session")).json;
+  assert.equal(s.usuario.usuario, "admin");
+  assert.equal(s.usuario.permisos.length, 7, "el primero tiene todos los permisos");
+  const archivo = fs.readFileSync(path.join(PRIV, "usuarios.json"), "utf8");
+  assert.ok(!archivo.includes("masiv-1365"), "la clave no se guarda");
+  assert.match(archivo, /"clave": "scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}"/);
+  assert.ok(!(await api("GET", "/api/usuarios")).text.includes("scrypt"), "la API nunca devuelve el hash");
+});
+
+test("usuarios: crear con permisos, editarlos, desactivar y cambiar claves; cada acción pide su permiso", async () => {
+  // Crear un vendedor (sin anular, eliminar, configuración ni usuarios).
+  const nuevo = { nombre: "Juan Pérez", usuario: "Juan.Perez", clave: "clave-segura-1", permisos: ["publicaciones", "documentos", "permutas"] };
+  let r = await api("POST", "/api/usuarios", nuevo);
+  assert.equal(r.status, 201, r.text);
+  const juanId = r.json.id;
+  assert.equal(r.json.usuario, "juan.perez");
+  assert.equal((await api("POST", "/api/usuarios", nuevo)).status, 400, "no se repite el usuario");
+  assert.match((await api("POST", "/api/usuarios", { ...nuevo, usuario: "otro", clave: "corta" })).json.error, /al menos 8/);
+  assert.match((await api("POST", "/api/usuarios", { ...nuevo, usuario: "con espacio" })).json.error, /sin espacios/);
+
+  const juan = cliente(srv.base);
+  r = await juan("POST", "/api/login", { user: "juan.perez", pass: "clave-segura-1" });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json.usuario.permisos, ["publicaciones", "documentos", "permutas"]);
+
+  // Lo que puede: ver, cargar autos y generar documentos (queda quién lo generó).
+  assert.equal((await juan("GET", "/api/cars")).status, 200);
+  r = await juan("POST", "/api/cars", { brand: "Fiat", model: "Cronos", ver: "1.3", year: 2021, km: 30000, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null, dominio: "AH100AA" });
+  assert.equal(r.status, 201, r.text);
+  const cronos = r.json.slug;
+  r = await juan("POST", "/api/documentos/recibo-sena", sena(cronos));
+  assert.equal(r.status, 201, r.text);
+  assert.deepEqual(r.json.creadoPor, { id: juanId, nombre: "Juan Pérez" });
+  const numero = r.json.numero;
+  assert.equal((await api("GET", "/api/documentos?auto=" + cronos)).json.documentos[0].creadoPor.nombre, "Juan Pérez");
+
+  // Lo que no puede: anular, eliminar, configuración y usuarios.
+  const prohibido = async (m, ruta, body, re) => { const x = await juan(m, ruta, body); assert.equal(x.status, 403, `${m} ${ruta}`); assert.match(x.json.error, re); };
+  await prohibido("POST", `/api/documentos/recibo-sena/${numero}/anular`, { motivo: "x" }, /permiso para anular/);
+  await prohibido("DELETE", "/api/cars/" + cronos, undefined, /permiso para eliminar/);
+  await prohibido("PUT", "/api/empresa", { datos: {} }, /configuración/);
+  await prohibido("PUT", "/api/config", { whatsapp: "1122223333" }, /configuración/);
+  await prohibido("GET", "/api/usuarios", undefined, /usuarios/);
+  await prohibido("POST", "/api/usuarios", nuevo, /usuarios/);
+
+  // Los permisos se editan después: con "anular", ya puede (en la misma sesión), y queda quién anuló.
+  r = await api("PUT", `/api/usuarios/${juanId}`, { permisos: ["publicaciones", "documentos", "permutas", "anular"] });
+  assert.equal(r.status, 200, r.text);
+  r = await juan("POST", `/api/documentos/recibo-sena/${numero}/anular`, { motivo: "Prueba", liberarAuto: true });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json.doc.anulacion.por, { id: juanId, nombre: "Juan Pérez" });
+
+  // Cambiar su propia clave: pide la actual.
+  assert.match((await juan("POST", "/api/mi-clave", { actual: "mal", nueva: "otra-clave-22" })).json.error, /clave actual/);
+  assert.equal((await juan("POST", "/api/mi-clave", { actual: "clave-segura-1", nueva: "otra-clave-22" })).status, 200);
+  assert.equal((await juan("GET", "/api/cars")).status, 200, "su sesión sigue abierta");
+
+  // Desactivarlo le corta el acceso enseguida, y no puede volver a entrar.
+  assert.equal((await api("PUT", `/api/usuarios/${juanId}`, { activo: false })).status, 200);
+  assert.equal((await juan("GET", "/api/cars")).status, 401);
+  assert.equal((await cliente(srv.base)("POST", "/api/login", { user: "juan.perez", pass: "otra-clave-22" })).status, 401);
+
+  // El administrador lo reactiva y le pone otra clave: la anterior deja de servir.
+  await api("PUT", `/api/usuarios/${juanId}`, { activo: true });
+  assert.equal((await api("POST", `/api/usuarios/${juanId}/clave`, { clave: "nueva-clave-33" })).status, 200);
+  assert.equal((await cliente(srv.base)("POST", "/api/login", { user: "juan.perez", pass: "otra-clave-22" })).status, 401);
+  assert.equal((await cliente(srv.base)("POST", "/api/login", { user: "juan.perez", pass: "nueva-clave-33" })).status, 200);
+});
+
+test("usuarios: siempre queda alguien que pueda administrar usuarios", async () => {
+  const { usuarios: lista, yo } = (await api("GET", "/api/usuarios")).json;
+  const admin = lista.find(u => u.id === yo);
+  assert.match((await api("PUT", `/api/usuarios/${admin.id}`, { activo: false })).json.error, /propio usuario/);
+  const sinUsuarios = admin.permisos.filter(p => p !== "usuarios");
+  assert.match((await api("PUT", `/api/usuarios/${admin.id}`, { permisos: sinUsuarios })).json.error, /al menos un usuario activo con el permiso de Usuarios/);
+  assert.equal((await api("GET", "/api/usuarios")).status, 200, "sigue siendo administrador");
+});
+
 test("la web pública no expone patentes, precios, compradores ni autos vendidos", async () => {
   const vendidos = priv("vendidos.json").map(v => v.slug);
   assert.ok(vendidos.length > 0);
@@ -479,12 +559,12 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
   }
   const publico = await (await fetch(srv.base + "/data/cars.js")).text();
   for (const campo of ['"price"', '"precio"', '"dominio"', '"comprador"', '"entrega"', '"vendido"']) assert.ok(!publico.includes(campo), `cars.js tiene ${campo}`);
-  for (const ruta of ["/data/privado/autos.json", "/data/privado/vendidos.json", "/data/privado/compradores.json", "/data/privado/", "/data/privado/documentos/entrega/0001-00000001.html",
+  for (const ruta of ["/data/privado/usuarios.json", "/data/privado/autos.json", "/data/privado/vendidos.json", "/data/privado/compradores.json", "/data/privado/", "/data/privado/documentos/entrega/0001-00000001.html",
     "/img/../data/privado/vendidos.json", "/img/..%2Fdata%2Fprivado%2Fautos.json", "/img/%2e%2e/data/privado/autos.json", "/data/papelera/", "/server.js", "/plantillas/garantia.html", "/lib/tipos/entrega.js"]) {
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);
   }
   const anon = cliente(srv.base);
-  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["GET", "/api/localidades?q=tigre"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
+  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["GET", "/api/localidades?q=tigre"], ["GET", "/api/usuarios"], ["POST", "/api/usuarios"], ["POST", "/api/mi-clave"], ["GET", "/api/inicio"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
     ["GET", "/api/compradores/30123456"], ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL],
     ["POST", "/api/documentos/recibo-venta"], ["POST", "/api/documentos/entrega/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
     const r = await anon(m, ruta, m === "POST" ? sena(GOL) : undefined);
@@ -494,7 +574,7 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
 });
 
 test("data/privado está en .gitignore y no hay nada privado en git", () => {
-  for (const f of ["data/privado/autos.json", "data/privado/vendidos.json", "data/privado/compradores.json", "data/privado/documentos/entrega/0001-00000001.html", "data/papelera/x.json"])
+  for (const f of ["data/privado/usuarios.json", "data/privado/autos.json", "data/privado/vendidos.json", "data/privado/compradores.json", "data/privado/documentos/entrega/0001-00000001.html", "data/papelera/x.json"])
     execFileSync("git", ["check-ignore", "-q", f], { cwd: RAIZ }); // falla si no está ignorado
   assert.equal(execFileSync("git", ["ls-files", "data/privado"], { cwd: RAIZ, encoding: "utf8" }).trim(), "");
 });

@@ -126,6 +126,24 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .sug-lista li span{color:var(--mute);font-size:.82rem}
 .sug-lista li:hover,.sug-lista li[aria-selected="true"]{background:#2a2412}
 
+/* permisos: lo que el usuario no puede hacer no se muestra (el servidor igual lo controla) */
+.sin-publicaciones [data-permiso="publicaciones"],.sin-eliminar [data-permiso="eliminar"],.sin-documentos [data-permiso="documentos"],
+.sin-anular [data-permiso="anular"],.sin-permutas [data-permiso="permutas"],.sin-configuracion [data-permiso="configuracion"],
+.sin-usuarios [data-permiso="usuarios"]{display:none!important}
+.modal>form{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:460px;width:100%;display:grid;gap:14px;max-height:92vh;overflow:auto}
+.u-sub{display:inline;font-family:var(--display);font-stretch:115%;text-transform:uppercase;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute)}
+.u-permisos{display:grid;gap:8px}
+.u-permisos label{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;border:1px solid var(--line);padding:8px 10px;cursor:pointer}
+.u-permisos input{width:auto;margin-top:3px;grid-row:span 2}
+.u-permisos span{font-size:.92rem}
+.u-permisos small{color:var(--mute);font-size:.8rem}
+.u-fila{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+.u-fila p{margin:0}
+.u-fila .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.u-fila .chips span{font-size:.72rem;border:1px solid var(--line);padding:.1em .45em;color:var(--mute)}
+.u-fila.inactivo{opacity:.55}
+@media (max-width:640px){.u-fila{grid-template-columns:1fr}}
+
 /* configuración */
 .conf-tit{margin:32px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:.9rem}
 
@@ -198,7 +216,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 <div class="wrap" id="v-app" hidden>
   <div class="top">
     <img src="img/logo.png" alt="Masiv Motors">
-    <div class="row"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
+    <div class="row"><span class="hint" id="yo-nombre" style="margin:0"></span><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="mi-clave" type="button">Mi clave</button><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
   </div>
   <nav class="tabs" aria-label="Secciones">
     <button type="button" data-ir="v-inicio">Inicio</button>
@@ -240,7 +258,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 
   <!-- ── Lista de publicaciones ── -->
   <section id="v-list" data-vista>
-    <div class="row" style="justify-content:space-between"><div><h1>Publicaciones</h1><p class="hint" id="count"></p></div><button class="btn" id="new" type="button">Nueva publicación</button></div>
+    <div class="row" style="justify-content:space-between"><div><h1>Publicaciones</h1><p class="hint" id="count"></p></div><button class="btn" id="new" type="button" data-permiso="publicaciones">Nueva publicación</button></div>
     <div class="list" id="list"></div>
   </section>
 
@@ -274,7 +292,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
         </select><span class="hint" id="f-estado-hint"></span></label>
         <div class="full">
           <label><b>Fotos</b></label>
-          <div class="drop" id="drop" tabindex="0" role="button">Arrastrá las fotos acá o hacé clic para elegirlas</div>
+          <div class="drop" id="drop" tabindex="0" role="button" data-permiso="publicaciones">Arrastrá las fotos acá o hacé clic para elegirlas</div>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <p class="hint">★ elige la foto de portada (la que se ve en el listado). ← → cambian el orden. ✕ la quita.</p>
           <div class="photos" id="photos"></div>
@@ -282,8 +300,8 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
       </div>
       <p class="err" id="e-err"></p>
       <div class="row" style="justify-content:space-between">
-        <div class="row"><button class="btn" id="e-save">Guardar</button><button class="btn ghost" type="button" id="e-cancel">Cancelar</button></div>
-        <button class="btn danger" type="button" id="e-del">Eliminar publicación</button>
+        <div class="row"><button class="btn" id="e-save" data-permiso="publicaciones">Guardar</button><button class="btn ghost" type="button" id="e-cancel">Cancelar</button></div>
+        <button class="btn danger" type="button" id="e-del" data-permiso="eliminar">Eliminar publicación</button>
       </div>
     </form>
 
@@ -322,6 +340,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Configuración: WhatsApp de la web y datos de la empresa ── -->
   <form id="v-empresa" data-vista hidden>
     <div><h1>Configuración</h1><p class="hint">Se carga una vez. Los documentos ya generados no cambian.</p></div>
+    <div data-permiso="configuracion">
     <h2 class="conf-tit">WhatsApp de la web</h2>
     <div class="form" style="margin-top:12px">
       <label><b>Número de WhatsApp</b><input id="wa-num" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 3919-5883"><span class="hint">Todos los botones de WhatsApp de la página llevan a este número. Con código de área; puede ir con o sin 0, 15, +54 o espacios.</span></label>
@@ -336,6 +355,14 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     </div>
     <p class="err" id="emp-err"></p>
     <div class="row"><button class="btn" id="emp-save">Guardar</button></div>
+    </div>
+
+    <!-- Usuarios del panel: cada persona con su usuario y sus permisos -->
+    <section data-permiso="usuarios">
+      <div class="row conf-tit" style="justify-content:space-between"><h2 style="margin:0;font-size:.9rem">Usuarios</h2><button class="btn sm" type="button" id="u-nuevo">Nuevo usuario</button></div>
+      <p class="hint">Cada persona entra con su usuario. Ver la información es para todos; los permisos son para hacer cambios. Desactivar a alguien le corta el acceso y no borra lo que hizo.</p>
+      <div id="u-lista"></div>
+    </section>
   </form>
 </div>
 
@@ -357,10 +384,35 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <p class="err" id="a-err"></p>
   <div class="row"><button class="btn danger" id="a-ok" type="button">Anular</button><button class="btn ghost" id="a-no" type="button">Cancelar</button></div>
 </div></div>
+<!-- Crear o editar un usuario -->
+<div class="modal" id="modal-usuario" hidden><form id="u-form" novalidate autocomplete="off" style="max-width:560px">
+  <h2 id="u-titulo"></h2>
+  <label><b>Nombre y apellido</b><input id="u-nombre" maxlength="50"></label>
+  <div class="form" id="u-acceso" style="margin-top:0">
+    <label><b>Usuario (para entrar)</b><input id="u-usuario" maxlength="30" spellcheck="false" autocapitalize="off" placeholder="ej. juan.perez"></label>
+    <label><b>Clave</b><input id="u-clave" type="password" minlength="8" autocomplete="new-password" placeholder="Al menos 8 caracteres"></label>
+  </div>
+  <div><b class="u-sub">Permisos</b> <span class="hint" style="display:inline">Cargar:</span> <button class="btn ghost sm" type="button" data-perfil="administrador">Administrador</button> <button class="btn ghost sm" type="button" data-perfil="vendedor">Vendedor</button></div>
+  <div class="u-permisos" id="u-permisos"></div>
+  <p class="err" id="u-err"></p>
+  <div class="row"><button class="btn" id="u-guardar">Guardar</button><button class="btn ghost" type="button" id="u-cancelar">Cancelar</button></div>
+</form></div>
+
+<!-- Cambiar una clave: la propia (con la actual) o la de otro usuario (administrador) -->
+<div class="modal" id="modal-clave" hidden><form id="c-form" novalidate autocomplete="off">
+  <h2 id="c-titulo"></h2>
+  <label id="c-actual-wrap"><b>Clave actual</b><input id="c-actual" type="password" autocomplete="current-password"></label>
+  <label><b>Clave nueva</b><input id="c-nueva" type="password" minlength="8" autocomplete="new-password" placeholder="Al menos 8 caracteres"></label>
+  <label><b>Repetí la clave nueva</b><input id="c-repetida" type="password" autocomplete="new-password"></label>
+  <p class="hint" id="c-nota"></p>
+  <p class="err" id="c-err"></p>
+  <div class="row"><button class="btn" id="c-guardar">Guardar</button><button class="btn ghost" type="button" id="c-cancelar">Cancelar</button></div>
+</form></div>
+
 <div class="modal" id="modal-siguiente" hidden><div>
   <h2>Venta registrada</h2>
   <p id="s-text"></p>
-  <div class="row"><button class="btn" id="s-ok" type="button">Generar documentos de entrega</button><button class="btn ghost" id="s-no" type="button">Más tarde</button></div>
+  <div class="row"><button class="btn" id="s-ok" type="button" data-permiso="documentos">Generar documentos de entrega</button><button class="btn ghost" id="s-no" type="button">Más tarde</button></div>
 </div></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -416,14 +468,14 @@ async function loadList(mostrar = true){
         <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p>
         ${c.sena ? `<p>Seña N.º ${esc(c.sena.numero)} del ${fechaCorta(c.sena.fecha)}</p>` : ""}</div>
       <div class="row">
-        <button class="btn ghost sm" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
-        <button class="btn ghost sm" data-act="down" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
+        <button class="btn ghost sm" data-act="up" data-permiso="publicaciones" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
+        <button class="btn ghost sm" data-act="down" data-permiso="publicaciones" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
         ${c.sena ? `<a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(c.sena.numero)}?imprimir=1" target="_blank">Ver seña</a>`
-          : `<button class="btn sm" data-act="doc" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
-        <button class="btn sm" data-act="doc" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
-        <button class="btn ghost sm" data-act="visible" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
+          : `<button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
+        <button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
+        <button class="btn ghost sm" data-act="visible" data-permiso="publicaciones" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
         <button class="btn ghost sm" data-act="edit" data-i="${i}">Editar</button>
-        <button class="btn danger sm" data-act="del" data-i="${i}">Eliminar</button>
+        <button class="btn danger sm" data-act="del" data-permiso="eliminar" data-i="${i}">Eliminar</button>
       </div>
     </div>`).join("");
   if (mostrar) { ed = null; vista("v-list"); }
@@ -502,7 +554,7 @@ function pintarPermutas(){
         ${c ? `<dl><dt>Nombre</dt><dd><b>${esc(c.nombre)}</b></dd>${fila("WhatsApp", c.telefono)}${c.email ? `<dt>Email</dt><dd><a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a></dd>` : ""}</dl>`
           : `<dl><dt>Contacto</dt><dd>Por WhatsApp: el mensaje que te mandó dice "cotización ${esc(codigo)}". Respondele en ese chat.</dd></dl>`}
       </div>
-      <div class="pie">
+      <div class="pie" data-permiso="permutas">
         <label>Estado<select data-estado>${Object.entries(ESTADO_PERM).map(([k, t]) => `<option value="${k}"${k === p.estado ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Nota interna<textarea data-nota rows="1" maxlength="1000" placeholder="Tasación, qué se le ofreció…">${esc(p.nota)}</textarea></label>
         <div class="row">
@@ -553,7 +605,7 @@ async function abrirVendidos(){
       <div class="row">
         ${c.venta ? `<a class="btn ghost sm" href="/api/documentos/recibo-venta/${esc(c.venta.numero)}?imprimir=1" target="_blank">Ver recibo de venta</a>` : ""}
         ${c.entrega ? `<a class="btn ghost sm" href="/api/documentos/entrega/${esc(c.entrega.documento)}?imprimir=1" target="_blank">Ver documentos de entrega</a>`
-          : c.venta ? `<button class="btn sm" data-vend-entrega="${i}">Documentos de entrega</button>` : ""}
+          : c.venta ? `<button class="btn sm" data-permiso="documentos" data-vend-entrega="${i}">Documentos de entrega</button>` : ""}
         <button class="btn ghost sm" data-vend="${i}">Abrir</button>
       </div>
     </div>`).join("") : '<p class="hint">Todavía no hay autos vendidos.</p>';
@@ -582,7 +634,7 @@ async function abrirSenas(){
         <p>Seña ${esc(s.moneda)} ${miles(s.sena)} sobre ${esc(s.moneda)} ${miles(s.precio)} · <b>Saldo ${esc(s.moneda)} ${miles(s.saldo)}</b> · ${cuando}</p></div>
       <div class="row">
         ${s.transferencia ? botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy)) : ""}
-        <button class="btn sm" data-sena-venta="${i}">Recibo de venta</button>
+        <button class="btn sm" data-permiso="documentos" data-sena-venta="${i}">Recibo de venta</button>
         <a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(s.numero)}?imprimir=1" target="_blank">Ver seña</a>
         <button class="btn ghost sm" data-sena-auto="${i}">Abrir</button>
       </div>
@@ -638,7 +690,7 @@ async function abrirInicio(){
   const tr = r.transferencias.map((s, i) => `<div class="ini-item">
       <p>${autoLink(s.auto.slug, `${s.auto.brand} ${s.auto.model} ${s.auto.year}`)}${cuando(s.transferencia, hoy)}</p>
       <p class="quien">${esc(s.comprador.nombre)}${s.comprador.telefono ? " · " + esc(s.comprador.telefono) : ""} · saldo <b>${esc(s.moneda)} ${miles(s.saldo)}</b> · ${fechaCorta(s.transferencia)}</p>
-      <div class="row">${botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy))}<button class="btn ghost sm" type="button" data-ini-venta="${i}">Recibo de venta</button></div>
+      <div class="row">${botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy))}<button class="btn ghost sm" type="button" data-permiso="documentos" data-ini-venta="${i}">Recibo de venta</button></div>
     </div>`).join("");
   const sinFecha = r.senasSinFecha ? `<p class="ini-mas">${r.senasSinFecha} seña${r.senasSinFecha === 1 ? "" : "s"} sin fecha de transferencia. <button type="button" data-ini-ir="v-senas">Ver señas</button></p>` : "";
   const bloqueTransf = tarjeta("Transferencias de la semana", r.transferencias.length || "",
@@ -663,7 +715,7 @@ async function abrirInicio(){
   // Lo que falta completar: publicaciones incompletas y vendidos sin documentos de entrega.
   const falta = [
     ...r.sinEntrega.map((v, i) => `<div class="ini-item"><p>${autoLink(v.slug, v.auto)} <span class="hint">vendido</span></p><p class="quien">Faltan los documentos de entrega.</p>
-      <div class="row"><button class="btn ghost sm" type="button" data-ini-entrega="${i}">Documentos de entrega</button></div></div>`),
+      <div class="row"><button class="btn ghost sm" type="button" data-permiso="documentos" data-ini-entrega="${i}">Documentos de entrega</button></div></div>`),
     ...r.incompletos.map(c => `<div class="ini-item"><p>${autoLink(c.slug, c.auto)} <span class="hint">código ${c.codigo}</span></p><p class="quien">Falta: ${esc(c.falta.join(", "))}.</p></div>`),
   ];
   const bloqueFalta = tarjeta("Para completar", falta.length || "",
@@ -828,7 +880,7 @@ const ESTADO_DOC = {vigente: '<span class="tag">Vigente</span>', anulado: '<span
 async function cargarDocumentos(c){
   await cargarTipos();
   const {documentos: docs, acciones} = await call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug));
-  $("#e-doc-btns").innerHTML = acciones.map(a => `<button class="btn sm" type="button" data-nuevo-doc="${esc(a.tipo)}" ${a.bloqueo ? "disabled" : ""}>Generar ${esc(a.nombre.toLowerCase())}</button>`).join("");
+  $("#e-doc-btns").innerHTML = acciones.map(a => `<button class="btn sm" type="button" data-permiso="documentos" data-nuevo-doc="${esc(a.tipo)}" ${a.bloqueo ? "disabled" : ""}>Generar ${esc(a.nombre.toLowerCase())}</button>`).join("");
   $("#e-doc-bloqueos").innerHTML = acciones.filter(a => a.bloqueo).map(a => `<p>${esc(a.nombre)}: ${esc(a.bloqueo)}</p>`).join("");
   $("#e-doc-list").innerHTML = docs.length ? docs.map(d => `
     <div class="doc ${d.estado === "anulado" ? "anulado" : ""}">
@@ -836,11 +888,12 @@ async function cargarDocumentos(c){
         <strong>${esc(d.nombre)} ${d.numeroInterno ? `<span class="hint">(N.º interno ${esc(d.numero)})</span>` : `N.º ${esc(d.numero)}`}</strong>${ESTADO_DOC[d.estado] || ""}
         <p>${fechaCorta(d.fecha)} · ${esc(d.comprador)} · ${esc(d.resumen)}</p>
         ${d.aplicadaEn ? `<p>Aplicada al recibo de venta N.º ${esc(d.aplicadaEn.numero)}.</p>` : ""}
-        ${d.anulacion ? `<p>Anulado el ${fechaCorta(d.anulacion.fecha)}: ${esc(d.anulacion.motivo)}</p>` : ""}
+        ${d.creadoPor ? `<p>Generado por ${esc(d.creadoPor.nombre)}.</p>` : ""}
+        ${d.anulacion ? `<p>Anulado el ${fechaCorta(d.anulacion.fecha)}${d.anulacion.por ? ` por ${esc(d.anulacion.por.nombre)}` : ""}: ${esc(d.anulacion.motivo)}</p>` : ""}
       </div>
       <div class="row">
         <a class="btn ghost sm" href="/api/documentos/${esc(d.tipo)}/${esc(d.numero)}?imprimir=1" target="_blank">Ver / imprimir</a>
-        ${d.estado === "anulado" ? "" : `<button class="btn danger sm" type="button" data-anular="${esc(d.tipo)}|${esc(d.numero)}">Anular</button>`}
+        ${d.estado === "anulado" ? "" : `<button class="btn danger sm" type="button" data-permiso="anular" data-anular="${esc(d.tipo)}|${esc(d.numero)}">Anular</button>`}
       </div>
     </div>`).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
 }
@@ -1154,6 +1207,7 @@ async function abrirEmpresa(){
       <label><b>Próximo número</b><input type="number" min="1" max="99999999" data-num-prox="${esc(id)}" value="${n.proximo}"></label>
     </div>`).join("") + '<p class="hint">Cada documento tiene su propia numeración. Para seguir la de los recibos en papel, poné acá el próximo número que corresponde. No se puede volver a un número ya emitido.</p>';
   previaNumeros(); $("#emp-err").textContent = "";
+  if (tiene("usuarios")) await cargarUsuarios();
   ed = null; vista("v-empresa");
 }
 function previaNumeros(){
@@ -1191,14 +1245,112 @@ $("#v-empresa").addEventListener("submit", async e => {
 // ── sesión ──
 $("#v-login").addEventListener("submit", async e => {
   e.preventDefault(); $("#l-err").textContent = "";
-  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(false); await abrirInicio(); contarPermutas(); }
+  try { const r = await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; aplicarPermisos(r.usuario); show("app"); await loadList(false); await abrirInicio(); contarPermutas(); }
   catch (err) { $("#l-err").textContent = err.message; }
 });
 $("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); show("login"); };
 
+// ── usuario conectado y permisos ──
+// Lo que el usuario no puede hacer se oculta (clases sin-<permiso> en el body); el servidor igual lo controla.
+let yo = null;
+const PERMISOS_IDS = ["publicaciones", "eliminar", "documentos", "anular", "permutas", "configuracion", "usuarios"];
+const tiene = p => !!(yo && yo.permisos.includes(p));
+function aplicarPermisos(u){
+  yo = u;
+  document.body.className = PERMISOS_IDS.filter(p => !u.permisos.includes(p)).map(p => "sin-" + p).join(" ");
+  $("#yo-nombre").textContent = u.nombre;
+  document.querySelector('[data-ir="v-empresa"]').hidden = !(tiene("configuracion") || tiene("usuarios"));
+}
+
+// ── usuarios (en Configuración) ──
+let usuariosData = null, usuarioEditando = null;
+async function cargarUsuarios(){
+  usuariosData = await call("GET", "/api/usuarios");
+  const nombrePermiso = id => (usuariosData.permisos.find(p => p.id === id) || {}).nombre || id;
+  const fecha = iso => iso ? new Date(iso).toLocaleDateString("es-AR", {timeZone: "America/Argentina/Buenos_Aires"}) : "nunca";
+  $("#u-lista").innerHTML = usuariosData.usuarios.map(u => `
+    <div class="u-fila ${u.activo ? "" : "inactivo"}">
+      <div>
+        <p><b>${esc(u.nombre)}</b> <span class="hint" style="display:inline">${esc(u.usuario)}${u.id === usuariosData.yo ? " · vos" : ""}${u.activo ? "" : " · desactivado"}</span></p>
+        <div class="chips">${u.permisos.length === PERMISOS_IDS.length ? "<span>Todos los permisos</span>" : u.permisos.length ? u.permisos.map(p => `<span>${esc(nombrePermiso(p))}</span>`).join("") : "<span>Solo ver</span>"}</div>
+        <p class="hint" style="margin-top:4px">Último ingreso: ${fecha(u.ultimoAcceso)}</p>
+      </div>
+      <div class="row">
+        <button class="btn ghost sm" type="button" data-u-editar="${u.id}">Editar</button>
+        <button class="btn ghost sm" type="button" data-u-clave="${u.id}">Cambiar clave</button>
+        ${u.id === usuariosData.yo ? "" : `<button class="btn ${u.activo ? "danger" : "ghost"} sm" type="button" data-u-activo="${u.id}">${u.activo ? "Desactivar" : "Activar"}</button>`}
+      </div>
+    </div>`).join("");
+}
+function abrirUsuario(u){
+  usuarioEditando = u || null;
+  $("#u-titulo").textContent = u ? `Editar a ${u.nombre}` : "Nuevo usuario";
+  $("#u-nombre").value = u ? u.nombre : "";
+  $("#u-acceso").hidden = !!u; $("#u-usuario").value = ""; $("#u-clave").value = "";
+  // Los nuevos arrancan con todos los permisos menos el de administrar usuarios.
+  const marcados = u ? u.permisos : PERMISOS_IDS.filter(p => p !== "usuarios");
+  $("#u-permisos").innerHTML = usuariosData.permisos.map(p => `<label><input type="checkbox" value="${p.id}" ${marcados.includes(p.id) ? "checked" : ""}><span>${esc(p.nombre)}</span><small>${esc(p.detalle)}</small></label>`).join("");
+  $("#u-err").textContent = ""; $("#modal-usuario").hidden = false; (u ? $("#u-nombre") : $("#u-nombre")).focus();
+}
+$("#u-nuevo").onclick = () => abrirUsuario(null);
+$("#u-cancelar").onclick = () => $("#modal-usuario").hidden = true;
+$("#modal-usuario").addEventListener("click", e => {
+  const p = e.target.closest("[data-perfil]"); if (!p) return;
+  const lista = usuariosData.perfiles[p.dataset.perfil] || [];
+  document.querySelectorAll("#u-permisos input").forEach(i => i.checked = lista.includes(i.value));
+});
+$("#u-form").addEventListener("submit", async e => {
+  e.preventDefault(); $("#u-err").textContent = "";
+  const permisos = [...document.querySelectorAll("#u-permisos input:checked")].map(i => i.value);
+  try {
+    if (usuarioEditando) await call("PUT", `/api/usuarios/${usuarioEditando.id}`, {nombre: $("#u-nombre").value, permisos});
+    else await call("POST", "/api/usuarios", {nombre: $("#u-nombre").value, usuario: $("#u-usuario").value, clave: $("#u-clave").value, permisos});
+    $("#modal-usuario").hidden = true;
+    toast(usuarioEditando ? "Usuario guardado" : "Usuario creado: ya puede entrar con su usuario y clave");
+    // Si me cambié mis propios permisos, se aplican ya.
+    if (usuarioEditando && usuarioEditando.id === yo.id) { const s = await call("GET", "/api/session"); aplicarPermisos(s.usuario); }
+    if (tiene("usuarios")) await cargarUsuarios(); else await abrirInicio();
+  } catch (err) { $("#u-err").textContent = err.message; }
+});
+$("#u-lista").addEventListener("click", async e => {
+  const ed_ = e.target.closest("[data-u-editar]"), cl = e.target.closest("[data-u-clave]"), ac = e.target.closest("[data-u-activo]");
+  const u = id => usuariosData.usuarios.find(x => x.id === id);
+  if (ed_) abrirUsuario(u(ed_.dataset.uEditar));
+  if (cl) abrirClave(u(cl.dataset.uClave));
+  if (ac) {
+    const x = u(ac.dataset.uActivo);
+    try { await call("PUT", `/api/usuarios/${x.id}`, {activo: !x.activo}); toast(x.activo ? `${x.nombre} ya no puede entrar al panel` : `${x.nombre} puede volver a entrar`); await cargarUsuarios(); }
+    catch (err) { toast(err.message); }
+  }
+});
+
+// ── cambiar clave: la propia (pide la actual) o la de otro usuario (administrador) ──
+let claveDe = null;
+function abrirClave(u){
+  claveDe = u || null;
+  const propia = !u || u.id === yo.id;
+  $("#c-titulo").textContent = propia ? "Cambiar mi clave" : `Nueva clave para ${u.nombre}`;
+  $("#c-actual-wrap").hidden = !propia;
+  $("#c-nota").textContent = propia ? "Se cierran tus otras sesiones abiertas." : "Se le cierra la sesión si la tenía abierta. Pasale la clave nueva en persona o por un medio seguro.";
+  ["#c-actual", "#c-nueva", "#c-repetida"].forEach(s => $(s).value = ""); $("#c-err").textContent = "";
+  $("#modal-clave").hidden = false; (propia ? $("#c-actual") : $("#c-nueva")).focus();
+}
+$("#mi-clave").onclick = () => abrirClave(null);
+$("#c-cancelar").onclick = () => $("#modal-clave").hidden = true;
+$("#c-form").addEventListener("submit", async e => {
+  e.preventDefault(); $("#c-err").textContent = "";
+  if ($("#c-nueva").value !== $("#c-repetida").value) { $("#c-err").textContent = "Las dos claves nuevas no coinciden."; return; }
+  const propia = !claveDe || claveDe.id === yo.id;
+  try {
+    if (propia) await call("POST", "/api/mi-clave", {actual: $("#c-actual").value, nueva: $("#c-nueva").value});
+    else await call("POST", `/api/usuarios/${claveDe.id}/clave`, {clave: $("#c-nueva").value});
+    $("#modal-clave").hidden = true; toast("Clave cambiada");
+  } catch (err) { $("#c-err").textContent = err.message; }
+});
+
 (async () => {
   if (location.protocol === "file:") return show("file");
-  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(false); await abrirInicio(); contarPermutas(); } else show("login"); }
+  try { const s = await call("GET", "/api/session"); if (s.ok) { aplicarPermisos(s.usuario); show("app"); await loadList(false); await abrirInicio(); contarPermutas(); } else show("login"); }
   catch { show("login"); }
 })();
 </script>

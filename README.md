@@ -26,7 +26,23 @@ Hace falta tener [Node.js](https://nodejs.org) instalado.
 - **Windows:** doble clic en `Abrir panel admin.bat`.
 - **Cualquier sistema:** `node server.js` y entrar a <http://localhost:8787/admin>.
 
-El usuario y la contraseña por defecto están al principio de `server.js`. Para no usar los de por defecto, definí las variables de entorno `ADMIN_USER` y `ADMIN_PASS` antes de iniciar el servidor (obligatorio si el sitio se publica en internet).
+Cada persona entra con su propio usuario y clave. La primera vez que arranca el servidor se crea el administrador con el usuario y la clave de `ADMIN_USER` y `ADMIN_PASS` (si no están definidas, los valores de respaldo que están al principio de `server.js`). Después, cada uno cambia su clave con **Mi clave**, arriba a la derecha. Antes de publicar el sitio en internet, definí esas variables o cambiá la clave del administrador.
+
+### Usuarios y permisos
+
+En **Configuración → Usuarios**, quien tiene el permiso de Usuarios crea usuarios, edita sus permisos cuando quiera, les pone una clave nueva y los desactiva (desactivar corta el acceso enseguida y no borra lo que hizo esa persona). Ver la información es para todos; los permisos son para hacer cambios:
+
+| Permiso | Qué permite |
+| --- | --- |
+| Publicaciones | Crear, editar, pausar y ordenar autos. |
+| Eliminar publicaciones | Borrar autos del todo. |
+| Documentos | Generar recibos de seña y de venta y documentos de entrega. |
+| Anular documentos | Anular recibos y documentos de entrega. |
+| Permutas | Cambiar el estado, anotar y eliminar consultas de permuta. |
+| Configuración | WhatsApp de la web, datos de la empresa, logos y numeración. |
+| Usuarios | Crear usuarios, cambiar sus permisos y sus claves. |
+
+Los usuarios nuevos arrancan con todos los permisos menos Usuarios; hay dos perfiles para cargar rápido (Administrador y Vendedor). Siempre tiene que quedar al menos un usuario activo con el permiso de Usuarios. Cada documento guarda quién lo generó y quién lo anuló. Las claves se guardan cifradas (scrypt) en `data/privado/usuarios.json`.
 
 **Eliminar desde el panel borra de verdad** (publicaciones con sus fotos, fotos quitadas de una publicación y consultas de permuta): no queda copia y no se puede deshacer. Por eso el panel pide confirmación. Los recibos y documentos ya generados no se borran nunca.
 
@@ -43,6 +59,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
 | `empresa.json`, `logo-grupo.*`, `logo-marca.*` | Datos de la empresa y los logos propios, si se cargaron. |
 | `numeracion.json`, `codigos.json` | Último número usado de cada documento y último código público de auto. |
+| `usuarios.json` | Usuarios del panel, sus permisos y sus claves cifradas. |
 | `respaldo/` | Copia de `data/cars.js` de antes de sacarle los precios. |
 
 Esa carpeta está en `.gitignore`: **no se sube a GitHub**, así que tampoco llega a la copia de otra persona que clone el repo.
