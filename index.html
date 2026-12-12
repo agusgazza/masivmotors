@@ -54,7 +54,8 @@ img{display:block}
 /* hero */
 .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
 .hero>.wrap{display:block;padding-block:clamp(56px,9vw,120px) clamp(48px,7vw,96px)}
-.hero h1{font-size:clamp(2.4rem,7.4vw,6.6rem);margin:0 0 .3em;position:relative;z-index:1}
+/* El tope (ancho disponible / 11,8) hace que "SELECCIONADOS" entre entero en celulares chicos; en pantallas grandes manda el clamp. */
+.hero h1{font-size:min(clamp(2.4rem,7.4vw,6.6rem),calc((100vw - var(--gutter) - var(--gutter-r)) / 11.8));margin:0 0 .3em;position:relative;z-index:1}
 .hero h1 em{font-style:normal;color:transparent;-webkit-text-stroke:1.5px var(--paper)}
 .hero p.lead{font-size:clamp(1rem,1.4vw,1.2rem);color:var(--mute);max-width:46ch;margin:0 0 2em}
 .hero .cta{display:flex;flex-wrap:wrap;gap:12px}
