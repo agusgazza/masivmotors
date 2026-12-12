@@ -479,6 +479,7 @@ test("permutas: la web envía una consulta sin sesión y queda guardada en priva
   assert.equal(c.vehiculo.km, 85000);
   assert.equal(c.busca.objetivo, "Permutarlo por otro");
   assert.equal(c.vehiculo.detalles, "Service al día.\nCubiertas nuevas.");
+  for (const campo of ["color", "estado", "duenos", "titular", "vtv"]) assert.equal(c.vehiculo[campo], undefined, `ya no se pide ni se guarda: ${campo}`);
   assert.deepEqual(c.fotos, ["foto-01.jpg", "foto-02.png"]);
   assert.ok(fs.existsSync(path.join(dir, "foto-02.png")));
   // No se puede ver por URL pública, ni las fotos ni la consulta.

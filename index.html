@@ -203,6 +203,8 @@ footer img{height:26px;width:auto;opacity:.9}
 .sort{font:inherit;font-size:.86rem;color:var(--paper);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:.55em 2.2em .55em 1em;appearance:none;cursor:pointer;
   background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 .empty{grid-column:1/-1;color:var(--mute);padding:40px 0;text-align:center}
+.ver-todos{display:flex;justify-content:center;margin-top:clamp(28px,4vw,44px)}
+.ver-todos .btn{min-width:min(100%,280px)}
 
 /* tarjetas del stock */
 .car{border-radius:var(--r);transition:transform .35s cubic-bezier(.2,.7,.1,1)}
@@ -412,6 +414,7 @@ main>section[id]{scroll-margin-top:64px}
         </select>
       </div>
       <div class="grid" id="grid"></div>
+      <div class="ver-todos" id="ver-todos-wrap" hidden><button type="button" class="btn ghost" id="ver-todos" aria-controls="grid" aria-expanded="false"></button></div>
     </div>
   </section>
 
@@ -467,14 +470,8 @@ main>section[id]{scroll-margin-top:64px}
             <label>Modelo *<input name="modelo" required maxlength="60" autocomplete="off" placeholder="Ej.: 208"></label>
             <label>Versión<input name="version" maxlength="80" autocomplete="off" placeholder="Ej.: 1.6 Allure"></label>
             <label>Kilometraje *<input name="km" required inputmode="numeric" maxlength="9" placeholder="Ej.: 85.000"></label>
-            <label>Color<input name="color" maxlength="30" autocomplete="off"></label>
             <label>Combustible<select name="combustible"><option value="">—</option><option>Nafta</option><option>Diésel</option><option>GNC</option><option>Nafta / GNC</option><option>Híbrido</option><option>Eléctrico</option></select></label>
             <label>Caja<select name="caja"><option value="">—</option><option>Manual</option><option>Automática</option></select></label>
-            <label>Estado general<select name="estado"><option value="">—</option><option>Excelente</option><option>Muy bueno</option><option>Bueno</option><option>Con detalles</option></select></label>
-            
-            <label>Dueños<select name="duenos"><option value="">—</option><option>1</option><option>2</option><option>3 o más</option></select></label>
-            <label>¿Está a tu nombre?<select name="titular"><option value="">—</option><option>Sí</option><option>No</option></select></label>
-            <label>VTV<select name="vtv"><option value="">—</option><option>Sí</option><option>No</option><option>Vencida</option></select></label>
             <label class="span2">Algo más que tengamos que saber<textarea name="detalles" rows="3" maxlength="1500" placeholder="Service, cubiertas, choques, detalles de chapa o pintura…"></textarea></label>
           </div>
         </fieldset>
@@ -617,11 +614,22 @@ let fSel = "", sSel = "";
 $("#chips").innerHTML = filters.map(([v, l, n]) => `<button type="button" class="chip" data-f="${esc(v)}" aria-pressed="${v === ""}">${esc(l)}<b class="num">${n}</b></button>`).join("");
 $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; fSel = b.dataset.f; $("#chips").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b)); renderGrid(); });
 $("#sort").addEventListener("change", e => { sSel = e.target.value; renderGrid(); });
+// Al principio se ven pocos autos (6 en computadora, 4 en el celular) para llegar rápido al resto de la página;
+// "Ver los N autos" despliega todos. Con un filtro elegido se ven todos los que coinciden.
+const POCOS = () => matchMedia("(max-width:560px)").matches ? 4 : 6;
+let verTodos = false;
+try { verTodos = sessionStorage.getItem("masiv-ver-todos") === "1"; } catch {}
 function renderGrid(){
   let list = CARS.filter(c => !fSel || (fSel === "auto" ? isAuto(c) : "t:" + typeOf(c) === fSel));
   const cmp = { y: (a, b) => b.year - a.year, k: (a, b) => a.km - b.km }[sSel];
   if (cmp) list = [...list].sort(cmp);
   list = [...list].sort((a, b) => reservado(a) - reservado(b)); // los reservados, al final
+  const recortar = !fSel && !verTodos && list.length > POCOS() + 1; // si sobra uno solo, se muestra igual
+  const total = list.length;
+  if (recortar) list = list.slice(0, POCOS());
+  $("#ver-todos-wrap").hidden = fSel !== "" || total <= POCOS() + 1;
+  $("#ver-todos").textContent = verTodos ? "Ver menos" : `Ver los ${total} autos`;
+  $("#ver-todos").setAttribute("aria-expanded", String(verTodos));
   $("#grid").innerHTML = list.length ? list.map((c, i) => `
   <a class="car rv" href="#${c.slug}" style="--rd:${(i % 3) * .08}s">
     <div class="ph">
@@ -635,6 +643,16 @@ function renderGrid(){
   </a>`).join("") : '<p class="empty">No hay autos con ese filtro ahora.</p>';
   watchReveal();
 }
+$("#ver-todos").addEventListener("click", () => {
+  const antes = verTodos ? 0 : $("#grid").children.length;
+  verTodos = !verTodos;
+  try { sessionStorage.setItem("masiv-ver-todos", verTodos ? "1" : "0"); } catch {}
+  renderGrid();
+  if (verTodos) { const primero = $("#grid").children[antes]; if (primero) primero.focus({ preventScroll: true }); } // con teclado, sigue desde el primer auto nuevo
+  else $("#stock").scrollIntoView({ behavior: "smooth" }); // al achicar, vuelve al principio del stock
+});
+// Si cambia el ancho (girar el celular), se recalcula cuántos se muestran.
+matchMedia("(max-width:560px)").addEventListener("change", () => { if (!verTodos) renderGrid(); });
 
 
 // hero: las franjas de fondo bajan un poco más lento que la página al hacer scroll
@@ -738,7 +756,7 @@ function renderGrid(){
   const interesTexto = () => permuta() && form.interes.value ? form.interes.selectedOptions[0].textContent + ` (código ${form.interes.value})` : "";
   const resumen = (conFotos, codigo) => {
     const auto = [marca(), v("modelo"), v("version"), v("anio")].filter(Boolean).join(" ");
-    const extra = [["Estado", v("estado")], ["Caja", v("caja")], ["Combustible", v("combustible")], ["Color", v("color")], ["Dueños", v("duenos")], ["A mi nombre", v("titular")], ["VTV", v("vtv")]].filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join(" · ");
+    const extra = [["Combustible", v("combustible")], ["Caja", v("caja")]].filter(x => x[1]).map(x => `${x[0]}: ${x[1]}`).join(" · ");
     return [
       `Hola! Quiero cotizar mi ${auto}, ${v("km")} km.`,
       extra, form.detalles.value.trim() && "Detalles: " + form.detalles.value.trim(),
@@ -770,7 +788,7 @@ function renderGrid(){
       const datos = await Promise.all(fotos.map(f => achicar(f.file)));
       btn.textContent = "Enviando…";
       const body = {
-        vehiculo: { marca: marca(), modelo: v("modelo"), version: v("version"), anio: +v("anio"), km: v("km"), combustible: v("combustible"), caja: v("caja"), color: v("color"), estado: v("estado"), duenos: v("duenos"), titular: v("titular"), vtv: v("vtv"), detalles: form.detalles.value },
+        vehiculo: { marca: marca(), modelo: v("modelo"), version: v("version"), anio: +v("anio"), km: v("km"), combustible: v("combustible"), caja: v("caja"), detalles: form.detalles.value },
         busca: { objetivo, interes: permuta() ? form.interes.value : "" },
         sitio: form.sitio.value, fotos: datos,
       };

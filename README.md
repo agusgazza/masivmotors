@@ -101,7 +101,7 @@ Las plantillas originales y los logos en alta calidad están en `docs/documentos
 
 ## Permutas
 
-La web tiene una sección de cotización ("¿Cuánto vale tu auto?"), a la que lleva el menú **Permutar**, y también el botón "Entregar mi auto en parte de pago" de cada auto. Es un formulario: la persona sube fotos de su auto (al menos 1, hasta 12), elige año y marca de una lista (o escribe la marca si no está, por ejemplo una moto), completa modelo y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles) y qué quiere hacer (permutarlo, vendérselo a la agencia o todavía no sabe; obligatorio). Si quiere permutar, puede elegir el auto del stock que le interesa.
+La web tiene una sección de cotización ("¿Cuánto vale tu auto?"), a la que lleva el menú **Permutar**, y también el botón "Entregar mi auto en parte de pago" de cada auto. Es un formulario: la persona sube fotos de su auto (al menos 1, hasta 12), elige año y marca de una lista (o escribe la marca si no está, por ejemplo una moto), completa modelo y kilometraje (obligatorios), datos opcionales (versión, combustible, caja y detalles) y qué quiere hacer (permutarlo, vendérselo a la agencia o todavía no sabe; obligatorio). Si quiere permutar, puede elegir el auto del stock que le interesa.
 
 **No pide nombre, WhatsApp ni email:** al enviar se abre WhatsApp con el resumen y la persona lo manda desde su número. El mensaje lleva un **código de cotización** (por ejemplo "cotización 38AE1C"); en la pestaña Permutas del panel se busca por ese código para ver las fotos y los datos. Las consultas anteriores a este cambio conservan el nombre y el teléfono que se cargaron.
 
