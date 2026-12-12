@@ -593,6 +593,9 @@ const $ = (s, r=document) => r.querySelector(s);
 const km = n => n.toLocaleString("es-AR") + " km";
 const pad = n => String(n).padStart(2, "0");
 const CARS = (window.MASIV_CARS || []).filter(c => !c.hidden && c.estado !== "vendido"); // los vendidos ya no están en cars.js; esto es por las dudas
+// Link propio de cada auto (/auto/<slug>, el que se comparte): se abre ese auto y adentro se sigue navegando con #.
+{ const m = /^\/auto\/([a-z0-9-]+)\/?$/.exec(location.pathname); if (m) history.replaceState(null, "", "/#" + m[1]); }
+const linkAuto = c => `${location.origin}/auto/${c.slug}`;
 const reservado = c => c.estado === "senado";
 // "Volkswagen Suran 1.6 Comfortline 2011": identifica el auto en los mensajes de WhatsApp, junto con su código.
 const nombreAuto = c => [c.brand, c.model, c.ver, c.year].filter(Boolean).join(" ").replace(/\s+/g, " ");
@@ -874,6 +877,7 @@ function renderVehicle(c){
       <a class="btn" data-wa="${esc(`Hola, me interesa el ${nombreAuto(c)} (código ${c.codigo})`)}" href="#visitanos" target="_blank" rel="noopener">Consultar por WhatsApp</a>
       <button type="button" class="btn ghost" data-sim="${c.slug}">Simular financiación</button>
       ${reservado(c) ? "" : `<a class="btn ghost" href="#permutas" data-permutar="${c.codigo}">Entregar mi auto en parte de pago</a>`}
+      ${location.protocol === "file:" ? "" : `<button type="button" class="btn ghost" data-compartir="${c.slug}">Compartir</button>`}
     </aside>
   </div>
   <div class="wrap" style="padding-bottom:clamp(48px,7vw,96px)">
@@ -962,6 +966,17 @@ function route(){
   if (car){ renderVehicle(car); window.scrollTo(0, 0); document.title = car.brand + " " + car.model + " " + car.year + " · Masiv Motors"; }
   else { document.title = "Masiv Motors"; const el = h && document.getElementById(h); if (el) el.scrollIntoView(); else window.scrollTo(0, 0); }
 }
+// Compartir un auto: en el celular abre el menú de compartir; en la computadora copia el link.
+// El link (/auto/<slug>) muestra la foto y el nombre del auto al pegarlo en WhatsApp o en redes.
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-compartir]"); if (!b) return;
+  const c = CARS.find(x => x.slug === b.dataset.compartir); if (!c) return;
+  const url = linkAuto(c), titulo = `${nombreAuto(c)} · Masiv Motors`;
+  if (navigator.share) { try { await navigator.share({ title: titulo, url }); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); b.textContent = "¡Link copiado!"; }
+  catch { prompt("Copiá el link del auto:", url); }
+  setTimeout(() => { b.textContent = "Compartir"; }, 2200);
+});
 window.addEventListener("hashchange", route);
 wireWa();
 route();

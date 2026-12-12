@@ -410,6 +410,62 @@ test("códigos públicos: el siguiente disponible y nunca el de un auto eliminad
 });
 
 // ── Privacidad ───────────────────────────────────────────────────────────────
+// ── Inicio del panel y link propio de cada auto ──────────────────────────────
+test("inicio: transferencias de la semana, garantías por vencer y lo que falta completar", async () => {
+  const hoy = ahoraArgentina().iso;
+  const conTel = { ...LUCIA, telefono: "11 5555-0000" };
+  const a = await nuevoAuto("inicio-a", "AG100AA"), b = await nuevoAuto("inicio-b", "AG200AA");
+  // a: seña con la transferencia en 2 días. b: vendido y entregado hace 80 días (la garantía vence en 10).
+  let r = await api("POST", "/api/documentos/recibo-sena", sena(a.slug, { comprador: conTel, operacion: { ...sena().operacion, fecha_transferencia: sumarDias(hoy, 2) } }));
+  assert.equal(r.status, 201, r.text);
+  assert.equal((await api("POST", "/api/documentos/recibo-venta", venta(b.slug, conTel))).status, 201);
+  const p = (await api("GET", "/api/documentos/entrega/prellenado?auto=" + b.slug)).json;
+  r = await api("POST", "/api/documentos/entrega", { auto: b.slug, comprador: { ...p.comprador, provincia: "Buenos Aires" }, operacion: { ...p.operacion, fecha_entrega: sumarDias(hoy, -80) } });
+  assert.equal(r.status, 201, r.text);
+
+  const ini = (await api("GET", "/api/inicio")).json;
+  assert.equal(ini.hoy, hoy);
+  const t = ini.transferencias.find(s => s.auto.slug === a.slug);
+  assert.ok(t, "la transferencia en 2 días está en la semana");
+  assert.deepEqual([t.transferencia, t.saldo, t.moneda, t.comprador.telefono], [sumarDias(hoy, 2), 4800, "US$", "11 5555-0000"]);
+  assert.ok(ini.transferencias.every(s => s.transferencia <= sumarDias(hoy, 7)), "solo las de los próximos 7 días (y atrasadas)");
+  const g = ini.garantias.find(x => x.slug === b.slug);
+  assert.deepEqual([g.hasta, g.comprador.nombre, g.comprador.telefono], [sumarDias(hoy, 10), "Lucía Fernández", "11 5555-0000"]);
+  assert.ok(ini.garantiasPorVencer >= 1);
+  assert.deepEqual(ini.garantias.map(x => x.hasta), [...ini.garantias.map(x => x.hasta)].sort(), "la que vence primero, arriba");
+  const inc = ini.incompletos.find(c => c.slug === a.slug);
+  assert.ok(inc.falta.includes("precio de referencia") && inc.falta.some(f => f.startsWith("fotos")));
+  assert.ok(!ini.incompletos.some(c => c.slug === b.slug), "un auto vendido ya no está en publicaciones");
+  for (const k of ["publicados", "reservados", "pausados", "vendidosMes"]) assert.equal(typeof ini.numeros[k], "number");
+  assert.ok(ini.numeros.vendidosMes >= 1);
+  assert.equal((await cliente(srv.base)("GET", "/api/inicio")).status, 401, "sin sesión no se ve");
+});
+
+test("link propio de cada auto: vista previa con foto y nombre, sin precio", async () => {
+  const r = await api("POST", "/api/cars", { brand: "Peugeot", model: "208", ver: "1.6 Allure", year: 2019, km: 50000, fuel: "Nafta", box: "Manual", color: "", body: "",
+    hl: [], photos: [{ data: JPG }], cover: { index: 0 }, dominio: "", precio_moneda: "$", precio_monto: "9876543" });
+  assert.equal(r.status, 201, r.text);
+  const car = r.json;
+  const pagina = async ruta => { const x = await fetch(srv.base + ruta); return { status: x.status, html: await x.text() }; };
+  const { status, html } = await pagina("/auto/" + car.slug);
+  assert.equal(status, 200);
+  const meta = html.slice(0, html.indexOf("<style>"));
+  assert.match(meta, /<base href="\/">/, "las fotos y los datos se piden desde la raíz");
+  assert.match(meta, /<meta property="og:title" content="Peugeot 208 1\.6 Allure 2019">/);
+  assert.match(meta, /<meta property="og:description" content="2019 · 50\.000 km · Manual · Consultá el precio por WhatsApp">/);
+  assert.ok(meta.includes(`<meta property="og:image" content="${srv.base.replace("127.0.0.1", "127.0.0.1")}/img/${car.slug}/${car.cover}">`), "la foto con dirección completa");
+  assert.ok(meta.includes(`<meta property="og:url" content="${srv.base}/auto/${car.slug}">`));
+  assert.ok(!/9[.]?876[.]?543/.test(html), "nunca lleva el precio");
+  assert.ok(html.includes('<script src="data/cars.js"></script>'), "es la misma página de siempre");
+  // Un auto que no existe, o pausado: la página normal, sin vista previa del auto.
+  const nada = await pagina("/auto/no-existe-2020");
+  assert.equal(nada.status, 200); assert.ok(!nada.html.includes("og:title"));
+  assert.equal((await api("POST", `/api/cars/${car.slug}/visible`, { visible: false })).status, 200);
+  assert.ok(!(await pagina("/auto/" + car.slug)).html.includes("og:title"), "un auto pausado no se muestra");
+  assert.equal((await crudo(srv.puerto, "/auto/../server.js")).status, 404);
+  assert.equal((await crudo(srv.puerto, "/auto/<script>")).status, 404);
+});
+
 test("la web pública no expone patentes, precios, compradores ni autos vendidos", async () => {
   const vendidos = priv("vendidos.json").map(v => v.slug);
   assert.ok(vendidos.length > 0);

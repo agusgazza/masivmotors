@@ -12,7 +12,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { crearAlmacen, escribirAtomico, reintentar } = require("./lib/almacen");
 const { crearDocumentos } = require("./lib/documentos");
-const { ahoraArgentina } = require("./lib/fechas");
+const { ahoraArgentina, sumarDias } = require("./lib/fechas");
+const { miles } = require("./lib/letras");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
@@ -103,6 +104,75 @@ function conPrivados(c, priv, vendido = false) {
 }
 
 // Seña vigente de cada auto: {slug: {numero, fecha}}.
+// Señas vigentes de autos publicados, con comprador y montos. La transferencia más cercana, primero.
+function listarSenas() {
+  const priv = leerPrivados(), cars = readCars();
+  const lista = documentos.listar("").filter(d => d.tipo === "recibo-sena" && d.estado === "vigente").map(d => {
+    const car = cars.find(c => c.slug === d.slug);
+    if (!car) return null;
+    const { comprador, operacion: op } = documentos.obtener("recibo-sena", d.numero).doc;
+    return { numero: d.numero, fecha: d.fecha, auto: conPrivados(car, priv), comprador: { ...comprador, ...telefonoActual(comprador.dni) }, moneda: op.moneda,
+      sena: op.monto_sena, precio: op.precio_total, saldo: op.precio_total - op.monto_sena, transferencia: op.fecha_transferencia || "" };
+  }).filter(Boolean);
+  return lista.sort((a, b) => (a.transferencia || "9999").localeCompare(b.transferencia || "9999") || a.fecha.localeCompare(b.fecha));
+}
+
+// Garantías vigentes (hasta el día del vencimiento inclusive), la que vence primero arriba.
+function listarGarantias() {
+  const priv = leerPrivados(), hoy = ahoraArgentina().iso;
+  const autos = [...readCars(), ...leerVendidos()];
+  const lista = [];
+  for (const [slug, p] of Object.entries(priv)) {
+    if (!p.entrega || p.entrega.garantiaHasta < hoy) continue;
+    const car = autos.find(c => c.slug === slug);
+    let comprador = { nombre: "", telefono: "" };
+    try { const c = documentos.obtener("entrega", p.entrega.documento).doc.comprador; comprador = { nombre: c.nombre, telefono: c.telefono || "", ...telefonoActual(c.dni) }; } catch {}
+    lista.push({ slug, codigo: car ? car.codigo : null, auto: car ? `${car.brand} ${car.model} ${car.year}` : slug, dominio: p.dominio || "", comprador,
+      entrega: p.entrega.fecha, hora: p.entrega.hora, hasta: p.entrega.garantiaHasta });
+  }
+  return lista.sort((a, b) => a.hasta.localeCompare(b.hasta));
+}
+
+// El teléfono más reciente del comprador (si lo corrigieron después de generar el documento).
+function telefonoActual(dni) {
+  const c = dni ? documentos.comprador(dni) : null;
+  return c && c.telefono ? { telefono: c.telefono } : {};
+}
+
+// Resumen del día para el Inicio del panel: lo que hay que hacer hoy y esta semana.
+function resumenDelDia() {
+  const hoy = ahoraArgentina().iso, en7 = sumarDias(hoy, 7), en15 = sumarDias(hoy, 15), mes = hoy.slice(0, 7);
+  const cars = readCars(), priv = leerPrivados(), vendidos = leerVendidos();
+  const senas = listarSenas(), garantias = listarGarantias();
+  const nuevas = permutas.listar().filter(p => p.estado === "nueva");
+  const descripcion = c => `${c.brand} ${c.model} ${c.year}`;
+  // Publicaciones a las que les falta algo (solo las que se ven en la web).
+  const incompletos = cars.filter(c => !c.hidden).map(c => {
+    const p = priv[c.slug] || {}, falta = [];
+    if (!p.dominio) falta.push("patente");
+    if (!p.precio) falta.push("precio de referencia");
+    if ((c.photos || []).length < 4) falta.push(`fotos (tiene ${(c.photos || []).length})`);
+    return falta.length ? { slug: c.slug, codigo: c.codigo, auto: descripcion(c), falta } : null;
+  }).filter(Boolean);
+  const sinEntrega = vendidos.filter(v => !(priv[v.slug] || {}).entrega)
+    .map(v => ({ slug: v.slug, codigo: v.codigo, auto: descripcion(v), vendidoEl: v.vendidoEl, car: conPrivados({ ...v, estado: "vendido" }, priv, true) }));
+  return {
+    hoy,
+    transferencias: senas.filter(s => s.transferencia && s.transferencia <= en7),
+    senasSinFecha: senas.filter(s => !s.transferencia).length,
+    totalSenas: senas.length,
+    garantias, garantiasPorVencer: garantias.filter(g => g.hasta <= en15).length,
+    permutasNuevas: { total: nuevas.length, ultimas: nuevas.slice(0, 3).map(p => ({ id: p.id, codigo: p.codigo || p.id.slice(-6).toUpperCase(), auto: `${p.vehiculo.marca} ${p.vehiculo.modelo} ${p.vehiculo.anio}`, creado: p.creado })) },
+    incompletos, sinEntrega,
+    numeros: {
+      publicados: cars.filter(c => !c.hidden).length,
+      reservados: cars.filter(c => c.estado === "senado").length,
+      pausados: cars.filter(c => c.hidden).length,
+      vendidosMes: vendidos.filter(v => v.vendidoEl && ahoraArgentina(new Date(v.vendidoEl)).iso.slice(0, 7) === mes).length,
+    },
+  };
+}
+
 function senasVigentes() {
   const out = {};
   for (const d of documentos.listar("")) if (d.tipo === "recibo-sena" && d.estado === "vigente") out[d.slug] = { numero: d.numero, fecha: d.fecha };
@@ -286,6 +356,32 @@ function readJson(req, max = MAX_BODY) {
     req.on("error", reject);
   });
 }
+// La página pública con los datos del auto para la vista previa al compartir (Open Graph). Nunca lleva el precio.
+function sendPaginaAuto(req, res, slug) {
+  let html;
+  try { html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"); }
+  catch { return send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" }); }
+  const at = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // <base href="/">: la página vive en /auto/<slug>, pero sus fotos, datos y estilos se piden desde la raíz.
+  let meta = `<base href="/">`;
+  const car = readCars().find(c => c.slug === slug && !c.hidden);
+  const host = String(req.headers.host || "");
+  if (car && /^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) {
+    const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "https" : "http";
+    const origen = `${proto}://${host}`;
+    const nombre = [car.brand, car.model, car.ver, car.year].filter(Boolean).join(" ").replace(/\s+/g, " ");
+    const detalle = [car.estado === "senado" ? "Reservado" : "", String(car.year), `${miles(car.km)} km`, String(car.box || "").split(" ")[0], "Consultá el precio por WhatsApp"].filter(Boolean).join(" · ");
+    const foto = car.cover || (car.photos || [])[0];
+    const props = [["og:type", "website"], ["og:site_name", "Masiv Motors"], ["og:title", nombre], ["og:description", detalle], ["og:url", `${origen}/auto/${car.slug}`]];
+    if (foto) props.push(["og:image", `${origen}/img/${car.slug}/${foto}`]);
+    meta += props.map(([p, v]) => `<meta property="${p}" content="${at(v)}">`).join("")
+      + `<meta name="twitter:card" content="summary_large_image"><meta name="description" content="${at(detalle)}">`;
+  }
+  const ancla = html.indexOf("<meta charset");
+  const fin = ancla >= 0 ? html.indexOf(">", ancla) + 1 : html.indexOf("<head>") + 6;
+  send(res, 200, html.slice(0, fin) + meta + html.slice(fin), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+}
+
 function serveFile(res, file) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" });
@@ -396,18 +492,10 @@ async function api(req, res, route, url) {
   }
 
   // Autos señados: la seña vigente de cada uno, con el comprador y los montos. La transferencia más cercana, primero.
-  if (route === "/api/senas" && method === "GET") {
-    const priv = leerPrivados(), cars = readCars();
-    const lista = documentos.listar("").filter(d => d.tipo === "recibo-sena" && d.estado === "vigente").map(d => {
-      const car = cars.find(c => c.slug === d.slug);
-      if (!car) return null;
-      const { comprador, operacion: op } = documentos.obtener("recibo-sena", d.numero).doc;
-      return { numero: d.numero, fecha: d.fecha, auto: conPrivados(car, priv), comprador, moneda: op.moneda,
-        sena: op.monto_sena, precio: op.precio_total, saldo: op.precio_total - op.monto_sena, transferencia: op.fecha_transferencia || "" };
-    }).filter(Boolean);
-    lista.sort((a, b) => (a.transferencia || "9999").localeCompare(b.transferencia || "9999") || a.fecha.localeCompare(b.fecha));
-    return send(res, 200, lista);
-  }
+  if (route === "/api/senas" && method === "GET") return send(res, 200, listarSenas());
+
+  // Resumen del día para la pantalla de Inicio del panel.
+  if (route === "/api/inicio" && method === "GET") return send(res, 200, resumenDelDia());
 
   if (route === "/api/cars" && method === "POST") {
     const body = await readJson(req);
@@ -483,20 +571,7 @@ async function api(req, res, route, url) {
     }));
   }
   // Garantías vigentes, la que vence primero arriba.
-  if (route === "/api/garantias" && method === "GET") {
-    const priv = leerPrivados(), hoy = ahoraArgentina().iso;
-    const autos = [...readCars(), ...leerVendidos()];
-    const lista = [];
-    for (const [slug, p] of Object.entries(priv)) {
-      if (!p.entrega || p.entrega.garantiaHasta < hoy) continue;
-      const car = autos.find(c => c.slug === slug);
-      let comprador = "";
-      try { comprador = documentos.obtener("entrega", p.entrega.documento).doc.comprador.nombre; } catch {}
-      lista.push({ slug, codigo: car ? car.codigo : null, auto: car ? `${car.brand} ${car.model} ${car.year}` : slug, dominio: p.dominio || "", comprador,
-        entrega: p.entrega.fecha, hora: p.entrega.hora, hasta: p.entrega.garantiaHasta });
-    }
-    return send(res, 200, lista.sort((a, b) => a.hasta.localeCompare(b.hasta)));
-  }
+  if (route === "/api/garantias" && method === "GET") return send(res, 200, listarGarantias().map(g => ({ ...g, comprador: g.comprador.nombre })));
 
   // ── WhatsApp de la web ──
   if (route === "/api/config" && method === "GET") return send(res, 200, leerConfig());
@@ -573,6 +648,10 @@ const server = http.createServer((req, res) => {
 
   // Only the public site is served: nothing else in the project folder is reachable (data/privado/ included).
   if (route === "/" || route === "/index.html") return serveFile(res, path.join(ROOT, "index.html"));
+  // Link propio de cada auto (/auto/<slug>), para compartirlo: es la misma página, con la foto y el nombre
+  // del auto para la vista previa de WhatsApp y las redes. Adentro, la página sigue navegando con #.
+  const ma = /^\/auto\/([a-z0-9-]+)\/?$/.exec(route);
+  if (ma) return sendPaginaAuto(req, res, ma[1]);
   if (route === "/admin" || route === "/admin.html") return serveFile(res, path.join(ROOT, "admin.html"));
   if (route === "/data/cars.js") return serveFile(res, DATA_FILE);
   if (route === "/data/config.js") { if (!fs.existsSync(CONFIG_FILE)) escribirConfig(leerConfig()); return serveFile(res, CONFIG_FILE); }

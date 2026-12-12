@@ -7,7 +7,7 @@ Sitio web de Masiv Motors (usados seleccionados, Av. La Plata 1365, CABA) con un
 | Archivo | Qué es |
 | --- | --- |
 | `index.html` | La página pública. Es HTML estático: se puede abrir con doble clic. |
-| `data/config.js` | El WhatsApp de la web. Lo escribe el panel (pestaña WhatsApp). |
+| `data/config.js` | El WhatsApp de la web. Lo escribe el panel (Configuración). |
 | `data/cars.js` | Las publicaciones. **Es público**: lo escribe el panel y nunca lleva patente, precio ni datos de compradores. |
 | `data/privado/` | **Datos privados** (ver abajo). No se sube al repo y el servidor no lo sirve nunca. |
 | `img/<auto>/` | Las fotos de cada publicación. |
@@ -51,11 +51,26 @@ Esa carpeta está en `.gitignore`: **no se sube a GitHub**, así que tampoco lle
 
 Conviene tener una copia de seguridad de esa carpeta. Si el proyecto está en OneDrive, OneDrive ya la respalda.
 
+## El panel
+
+Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Vendidos**, **Permutas** y **Configuración** (WhatsApp de la web, datos de la empresa, logos y numeración).
+
+**Inicio** es lo primero que se ve al entrar: el resumen del día.
+- Números: publicados, reservados, señas vigentes, pausados, vendidos en el mes y permutas nuevas (cada uno lleva a su pestaña).
+- **Transferencias de la semana**: señas con la transferencia acordada en los próximos 7 días (y las atrasadas), con el saldo.
+- **Garantías vigentes**: las que vencen en los próximos 15 días, marcadas.
+- **Permutas nuevas** sin responder.
+- **Para completar**: autos publicados sin patente, sin precio de referencia o con menos de 4 fotos, y vendidos sin documentos de entrega.
+
+**Recordatorios por WhatsApp**: en las transferencias (Inicio y Señas) y en las garantías por vencer, un botón abre el chat del comprador con el mensaje ya escrito (por ejemplo, la fecha de transferencia y el saldo). Necesita el teléfono del comprador cargado en el recibo.
+
+**Compartir un auto**: cada auto tiene su link propio, `/auto/<auto>` (por ejemplo `/auto/ford-focus-2014`). Al pegarlo en WhatsApp o en redes muestra la foto, el modelo y "Consultá el precio por WhatsApp" (nunca el precio). En la web está el botón **Compartir** en la ficha de cada auto, y en el panel, **Copiar link** y **Compartir por WhatsApp**. La vista previa funciona cuando la web está publicada en internet: WhatsApp no puede leer una página que está en tu PC.
+
 ## Precio y WhatsApp
 
 La web no muestra precios. Cada auto tiene un botón "Consultar precio" que abre WhatsApp con un mensaje que identifica el auto por su código, por ejemplo: "Hola, quiero consultar el precio del Volkswagen Suran 1.6 Comfortline 2011 (código 1)".
 
-El número de WhatsApp se cambia desde el panel, en la pestaña **WhatsApp** (acepta el número escrito de cualquier forma: con o sin 0, 15, +54 o espacios). Se guarda en `data/config.js`, que es público y lo lee la página. Si ese archivo no carga, la página usa el número de respaldo que está al principio del script de `index.html`.
+El número de WhatsApp se cambia desde el panel, en **Configuración** (acepta el número escrito de cualquier forma: con o sin 0, 15, +54 o espacios). Se guarda en `data/config.js`, que es público y lo lee la página. Si ese archivo no carga, la página usa el número de respaldo que está al principio del script de `index.html`.
 
 Cada auto tiene un código público que se asigna solo al crearlo. Nunca se reutiliza el de un auto eliminado.
 
@@ -74,7 +89,7 @@ La pestaña **Señas** muestra los autos señados con el comprador, la seña, el
 - **Pausado** lo saca de la web pero lo deja en el panel. Se pone o se saca con el botón "Pausar" / "Volver a publicar" de la lista, o en "Estado en la web" de la ficha;
 - con una seña vigente no se puede volver a Disponible a mano: hay que anular la seña.
 
-La pestaña **Garantías vigentes** muestra las garantías que todavía valen, primero la que vence antes. En la ficha de cada auto vendido se ve si la garantía está vigente o vencida.
+Las garantías que todavía valen están en **Inicio**, primero la que vence antes. En la ficha de cada auto vendido se ve si la garantía está vigente o vencida.
 
 **Localidad del comprador.** Al escribirla, el panel sugiere las localidades oficiales de Argentina (Georef: INDEC / IGN), con su partido y provincia; al elegir una se completa la provincia sola. Se puede escribir cualquier otra cosa igual. Los datos están guardados en `lib/localidades.json`, así que funciona sin internet. Para actualizarlos (una vez por año alcanza):
 
@@ -87,7 +102,7 @@ node herramientas/actualizar-localidades.js
 - la venta (si no tiene entrega vigente): la seña vuelve a vigente y el auto vuelve a la web, señado o disponible, con su mismo código;
 - la seña (si no está aplicada a una venta): se puede volver a poner el auto como disponible.
 
-Cada documento tiene su numeración propia (la entrega, una interna que no se imprime). Los datos de la empresa, los dos logos y el próximo número de cada documento se cargan en **Datos de la empresa**.
+Cada documento tiene su numeración propia (la entrega, una interna que no se imprime). Los datos de la empresa, los dos logos y el próximo número de cada documento se cargan en **Configuración**.
 
 ### Sumar otro documento
 

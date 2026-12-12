@@ -126,6 +126,35 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .sug-lista li span{color:var(--mute);font-size:.82rem}
 .sug-lista li:hover,.sug-lista li[aria-selected="true"]{background:#2a2412}
 
+/* configuración */
+.conf-tit{margin:32px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:.9rem}
+
+/* inicio: el resumen del día */
+.ini-numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0 24px}
+.ini-numeros button{all:unset;cursor:pointer;background:var(--panel);border:1px solid var(--line);padding:12px 14px;display:block}
+.ini-numeros button:hover{border-color:var(--paper)}
+.ini-numeros b{display:block;font-family:var(--display);font-size:1.7rem;line-height:1;font-variant-numeric:tabular-nums}
+.ini-numeros span{display:block;color:var(--mute);font-size:.82rem;margin-top:4px}
+.ini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:860px){.ini-grid{grid-template-columns:1fr}}
+.ini-card{background:var(--panel);border:1px solid var(--line);padding:16px 18px}
+.ini-card.urgente{border-color:#6b4a10}
+.ini-card h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.92rem;margin:0 0 12px}
+.ini-card h2 .n{font-family:var(--body);font-size:.85rem;color:var(--mute);text-transform:none;letter-spacing:0}
+.ini-item{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:6px}
+.ini-item:first-of-type{border-top:0;padding-top:0}
+.ini-item p{margin:0;font-size:.9rem}
+.ini-item .quien{color:var(--mute);font-size:.86rem}
+.ini-vacio{margin:0;color:var(--mute);font-size:.9rem}
+.ini-mas{margin:10px 0 0;font-size:.86rem}
+.ini-mas button{all:unset;cursor:pointer;color:var(--amber);text-decoration:underline}
+.cuando{display:inline-block;font-size:.72rem;font-weight:700;padding:.1em .5em;margin-left:6px;border:1px solid var(--line);color:var(--paper);vertical-align:middle}
+.cuando.hoy,.cuando.atrasada{border-color:#6b4a10;color:var(--amber)}
+.cuando.atrasada{border-color:#5a2320;color:#ff6b65}
+.btn.wa{background:#1f8f4f;border-color:#1f8f4f;color:#fff}
+.btn.wa[aria-disabled="true"]{background:transparent;border-color:var(--line);color:var(--mute);cursor:not-allowed}
+.e-compartir{margin-top:8px}
+
 /* empresa */
 .logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .logo-box img{width:110px;height:110px;object-fit:contain;background:#fff;border:1px solid var(--line);padding:6px}
@@ -172,13 +201,12 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <div class="row"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">Ver la página</a><button class="btn ghost sm" id="logout" type="button">Salir</button></div>
   </div>
   <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-ir="v-inicio">Inicio</button>
     <button type="button" data-ir="v-list">Publicaciones</button>
     <button type="button" data-ir="v-senas">Señas</button>
     <button type="button" data-ir="v-vendidos">Vendidos</button>
-    <button type="button" data-ir="v-garantias">Garantías vigentes</button>
     <button type="button" data-ir="v-permutas">Permutas <span class="nuevas" id="perm-n" hidden></span></button>
-    <button type="button" data-ir="v-empresa">Datos de la empresa</button>
-    <button type="button" data-ir="v-whatsapp">WhatsApp</button>
+    <button type="button" data-ir="v-empresa">Configuración</button>
   </nav>
 
   <!-- ── Señas vigentes ── -->
@@ -193,10 +221,11 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <div class="list" id="vend-list"></div>
   </section>
 
-  <!-- ── Garantías vigentes ── -->
-  <section id="v-garantias" data-vista hidden>
-    <h1>Garantías vigentes</h1><p class="hint">90 días corridos desde la entrega. Primero, la que vence antes.</p>
-    <div id="gar-list"></div>
+  <!-- ── Inicio: el resumen del día ── -->
+  <section id="v-inicio" data-vista hidden>
+    <div><h1>Hoy</h1><p class="hint" id="ini-fecha"></p></div>
+    <div class="ini-numeros" id="ini-numeros"></div>
+    <div class="ini-grid" id="ini-bloques"></div>
   </section>
 
   <!-- ── Consultas de permuta de la web ── -->
@@ -209,17 +238,6 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <div class="list" id="perm-list"></div>
   </section>
 
-  <!-- ── WhatsApp de la web ── -->
-  <form id="v-whatsapp" data-vista hidden>
-    <div><h1>WhatsApp de la web</h1><p class="hint">Todos los botones de WhatsApp de la página (consultar precio, financiación, visitas, el botón flotante y el formulario de permutas) llevan a este número.</p></div>
-    <div class="form" style="max-width:520px">
-      <label class="full"><b>Número de WhatsApp</b><input id="wa-num" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 3919-5883"><span class="hint">Con código de área. Puede ir con o sin 0, 15, +54 o espacios: se acomoda solo.</span></label>
-    </div>
-    <p class="hint" id="wa-actual"></p>
-    <p class="err" id="wa-err"></p>
-    <div class="row"><button class="btn" id="wa-save">Guardar</button><a class="btn ghost" id="wa-probar" href="#" target="_blank" rel="noopener">Probar el número</a></div>
-  </form>
-
   <!-- ── Lista de publicaciones ── -->
   <section id="v-list" data-vista>
     <div class="row" style="justify-content:space-between"><div><h1>Publicaciones</h1><p class="hint" id="count"></p></div><button class="btn" id="new" type="button">Nueva publicación</button></div>
@@ -229,7 +247,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Ficha del auto ── -->
   <div id="v-edit" data-vista hidden>
     <form id="e-form">
-      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p><span class="garantia" id="e-garantia" hidden></span></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p><span class="garantia" id="e-garantia" hidden></span><div class="row e-compartir" id="e-compartir" hidden></div></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
       <div class="form">
         <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
         <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
@@ -301,10 +319,16 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     </div>
   </section>
 
-  <!-- ── Datos de la empresa ── -->
+  <!-- ── Configuración: WhatsApp de la web y datos de la empresa ── -->
   <form id="v-empresa" data-vista hidden>
-    <div><h1>Datos de la empresa</h1><p class="hint">Se cargan una vez y van en todos los documentos. Los documentos ya generados no cambian.</p></div>
-    <div class="form" id="emp-campos"></div>
+    <div><h1>Configuración</h1><p class="hint">Se carga una vez. Los documentos ya generados no cambian.</p></div>
+    <h2 class="conf-tit">WhatsApp de la web</h2>
+    <div class="form" style="margin-top:12px">
+      <label><b>Número de WhatsApp</b><input id="wa-num" inputmode="tel" autocomplete="off" placeholder="Ej.: 11 3919-5883"><span class="hint">Todos los botones de WhatsApp de la página llevan a este número. Con código de área; puede ir con o sin 0, 15, +54 o espacios.</span></label>
+      <div style="align-self:end"><p class="hint" id="wa-actual" style="margin:0 0 8px"></p><a class="btn ghost sm" id="wa-probar" href="#" target="_blank" rel="noopener">Probar el número</a></div>
+    </div>
+    <h2 class="conf-tit">Datos de la empresa <span class="hint" style="text-transform:none;letter-spacing:0;font-family:var(--body);font-weight:400">(van en los documentos)</span></h2>
+    <div class="form" id="emp-campos" style="margin-top:12px"></div>
     <div class="form">
       <div class="full" id="emp-logos"></div>
       <input type="file" id="emp-logo-file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -350,7 +374,7 @@ const precioTxt = p => p ? `${p.moneda} ${miles(p.monto)}` : "";
 let cars = [];       // publicaciones (en la web)
 let vendidos = [];   // autos vendidos (fuera de la web)
 let tiposDoc = null; // {comprador, provincias, tipos} del servidor
-let seccionActual = "v-list"; // pestaña marcada (la ficha y los documentos quedan dentro de la sección de donde se vino)
+let seccionActual = "v-inicio"; // pestaña marcada (la ficha y los documentos quedan dentro de la sección de donde se vino)
 // ed.photos: {name} for files already saved, {data} for new ones. ed.cover: one of those objects, or a file name.
 let ed = null;
 
@@ -376,7 +400,7 @@ const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCort
 
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-ir]"); if (!b) return;
-  const ir = {"v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa, "v-whatsapp": abrirWhatsapp}[b.dataset.ir];
+  const ir = {"v-inicio": abrirInicio, "v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa}[b.dataset.ir];
   ed = null; ir().catch(err => toast(err.message));
 });
 
@@ -441,16 +465,7 @@ function mostrarWhatsapp(n){
   $("#wa-actual").innerHTML = `Número actual de la web: <b>${esc(waLindo(n))}</b>`;
   $("#wa-probar").href = `https://wa.me/${n}?text=${encodeURIComponent("Prueba del WhatsApp de la web de Masiv Motors")}`;
 }
-async function abrirWhatsapp(){
-  const c = await call("GET", "/api/config");
-  $("#wa-num").value = waLindo(c.whatsapp); $("#wa-err").textContent = ""; mostrarWhatsapp(c.whatsapp);
-  ed = null; vista("v-whatsapp");
-}
-$("#v-whatsapp").addEventListener("submit", async e => {
-  e.preventDefault(); $("#wa-err").textContent = "";
-  try { const c = await call("PUT", "/api/config", { whatsapp: $("#wa-num").value }); $("#wa-num").value = waLindo(c.whatsapp); mostrarWhatsapp(c.whatsapp); toast("Listo: la web ya usa este número"); }
-  catch (err) { $("#wa-err").textContent = err.message; }
-});
+// (Se edita en Configuración, junto con los datos de la empresa.)
 
 // ── permutas ──
 let permutas = [];
@@ -566,6 +581,7 @@ async function abrirSenas(){
         <p><b>${esc(s.comprador.nombre)}</b> · DNI ${esc(miles(+s.comprador.dni))}${s.comprador.telefono ? " · Tel. " + esc(s.comprador.telefono) : ""}</p>
         <p>Seña ${esc(s.moneda)} ${miles(s.sena)} sobre ${esc(s.moneda)} ${miles(s.precio)} · <b>Saldo ${esc(s.moneda)} ${miles(s.saldo)}</b> · ${cuando}</p></div>
       <div class="row">
+        ${s.transferencia ? botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy)) : ""}
         <button class="btn sm" data-sena-venta="${i}">Recibo de venta</button>
         <a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(s.numero)}?imprimir=1" target="_blank">Ver seña</a>
         <button class="btn ghost sm" data-sena-auto="${i}">Abrir</button>
@@ -579,17 +595,91 @@ $("#senas-list").addEventListener("click", e => {
   if (a) { seccionActual = "v-senas"; openEditor(senas[+a.dataset.senaAuto].auto); }
 });
 
-async function abrirGarantias(){
-  const lista = await call("GET", "/api/garantias");
-  const hoy = new Date(new Date().toLocaleString("en-US", {timeZone: "America/Argentina/Buenos_Aires"})); hoy.setHours(0, 0, 0, 0);
-  const dias = iso => Math.round((new Date(iso + "T00:00:00") - hoy) / 864e5);
-  $("#gar-list").innerHTML = lista.length ? `<table class="tabla"><thead><tr><th>Auto</th><th>Patente</th><th>Comprador</th><th>Entrega</th><th>Vence</th></tr></thead><tbody>` +
-    lista.map(g => `<tr data-auto="${esc(g.slug)}"><td>${esc(g.auto)}${g.codigo ? ` <span class="hint">(código ${g.codigo})</span>` : ""}</td><td>${esc(g.dominio)}</td><td>${esc(g.comprador)}</td>
-      <td>${fechaCorta(g.entrega)} ${esc(g.hora)}</td><td><b>${fechaCorta(g.hasta)}</b> <span class="hint">${dias(g.hasta) === 0 ? "vence hoy" : `faltan ${dias(g.hasta)} días`}</span></td></tr>`).join("") + "</tbody></table>"
-    : '<p class="hint">No hay garantías vigentes.</p>';
-  ed = null; vista("v-garantias");
+// ── inicio: el resumen del día ──
+// Días entre hoy y una fecha "aaaa-mm-dd" (negativo si ya pasó), contando en fechas, sin horas.
+const diasHasta = (iso, hoy) => Math.round((Date.parse(iso + "T12:00:00Z") - Date.parse(hoy + "T12:00:00Z")) / 864e5);
+function cuando(iso, hoy){
+  const d = diasHasta(iso, hoy);
+  if (d === 0) return '<span class="cuando hoy">Hoy</span>';
+  if (d === 1) return '<span class="cuando">Mañana</span>';
+  if (d < 0) return `<span class="cuando atrasada">Atrasada ${-d} día${d === -1 ? "" : "s"}</span>`;
+  return `<span class="cuando">En ${d} días</span>`;
 }
-$("#gar-list").addEventListener("click", e => { const r = e.target.closest("[data-auto]"); if (r) abrirAuto(r.dataset.auto).catch(err => toast(err.message)); });
+// Recordatorios: abren el chat del comprador con el mensaje ya escrito. Sin teléfono cargado, el botón queda apagado.
+const primerNombre = n => String(n || "").trim().split(/\s+/)[0];
+function botonWhatsapp(tel, texto, etiqueta = "Recordar por WhatsApp"){
+  const d = String(tel || "").replace(/\D/g, "");
+  if (d.length < 8) return `<span class="btn sm wa" aria-disabled="true" title="El comprador no tiene teléfono cargado">Sin teléfono</span>`;
+  return `<a class="btn sm wa" href="https://wa.me/${waArgentina(tel)}?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">${etiqueta}</a>`;
+}
+function msgTransferencia(s, hoy){
+  const auto = `${s.auto.brand} ${s.auto.model}`, d = diasHasta(s.transferencia, hoy), fecha = fechaCorta(s.transferencia);
+  return `Hola ${primerNombre(s.comprador.nombre)}! Te escribimos de Masiv Motors por el ${auto}. `
+    + (d < 0 ? `La transferencia estaba acordada para el ${fecha}: ¿coordinamos un nuevo día? ` : `Te recordamos que la transferencia está acordada para ${d === 0 ? "hoy" : d === 1 ? "mañana" : "el " + fecha}. `)
+    + `El saldo a abonar es ${s.moneda} ${miles(s.saldo)}. ¡Gracias!`;
+}
+const msgGarantia = g => `Hola ${primerNombre(g.comprador.nombre)}! Te escribimos de Masiv Motors. Te recordamos que la garantía de motor y caja de tu ${g.auto.replace(/ \d{4}$/, "")} vence el ${fechaCorta(g.hasta)}. Si notaste algo, avisanos antes de esa fecha así lo revisamos.`;
+
+let inicio = null;
+async function abrirInicio(){
+  inicio = await call("GET", "/api/inicio");
+  const r = inicio, hoy = r.hoy;
+  $("#ini-fecha").textContent = new Date(hoy + "T12:00:00Z").toLocaleDateString("es-AR", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+  const n = r.numeros;
+  $("#ini-numeros").innerHTML = [
+    [n.publicados, "publicados en la web", "v-list"], [n.reservados, "reservados", "v-senas"], [r.totalSenas, "señas vigentes", "v-senas"],
+    [n.pausados, "pausados", "v-list"], [n.vendidosMes, "vendidos este mes", "v-vendidos"], [r.permutasNuevas.total, "permutas nuevas", "v-permutas"],
+  ].map(([v, t, ir]) => `<button type="button" data-ini-ir="${ir}"><b>${v}</b><span>${t}</span></button>`).join("");
+
+  const tarjeta = (titulo, cuenta, cuerpo, urgente) => `<section class="ini-card${urgente ? " urgente" : ""}"><h2>${titulo}<span class="n">${cuenta}</span></h2>${cuerpo}</section>`;
+  const autoLink = (slug, texto) => `<b><a href="#" data-ini-auto="${esc(slug)}" style="color:inherit">${esc(texto)}</a></b>`;
+
+  // Transferencias de los próximos 7 días (y las atrasadas).
+  const tr = r.transferencias.map((s, i) => `<div class="ini-item">
+      <p>${autoLink(s.auto.slug, `${s.auto.brand} ${s.auto.model} ${s.auto.year}`)}${cuando(s.transferencia, hoy)}</p>
+      <p class="quien">${esc(s.comprador.nombre)}${s.comprador.telefono ? " · " + esc(s.comprador.telefono) : ""} · saldo <b>${esc(s.moneda)} ${miles(s.saldo)}</b> · ${fechaCorta(s.transferencia)}</p>
+      <div class="row">${botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy))}<button class="btn ghost sm" type="button" data-ini-venta="${i}">Recibo de venta</button></div>
+    </div>`).join("");
+  const sinFecha = r.senasSinFecha ? `<p class="ini-mas">${r.senasSinFecha} seña${r.senasSinFecha === 1 ? "" : "s"} sin fecha de transferencia. <button type="button" data-ini-ir="v-senas">Ver señas</button></p>` : "";
+  const bloqueTransf = tarjeta("Transferencias de la semana", r.transferencias.length || "",
+    (tr || '<p class="ini-vacio">No hay transferencias acordadas para los próximos 7 días.</p>') + sinFecha, r.transferencias.some(s => diasHasta(s.transferencia, hoy) <= 0));
+
+  // Garantías: primero las que vencen en 15 días.
+  const gar = r.garantias.map(g => {
+    const pronto = diasHasta(g.hasta, hoy) <= 15;
+    return `<div class="ini-item">
+      <p>${autoLink(g.slug, g.auto)}${pronto ? cuando(g.hasta, hoy).replace("Hoy", "Vence hoy") : ""}</p>
+      <p class="quien">${esc(g.comprador.nombre)}${g.comprador.telefono ? " · " + esc(g.comprador.telefono) : ""} · vence el ${fechaCorta(g.hasta)}</p>
+      ${pronto ? `<div class="row">${botonWhatsapp(g.comprador.telefono, msgGarantia(g), "Avisar por WhatsApp")}</div>` : ""}
+    </div>`; }).join("");
+  const bloqueGar = tarjeta("Garantías vigentes", !r.garantias.length ? "" : r.garantiasPorVencer ? `${r.garantiasPorVencer} por vencer · ${r.garantias.length}` : r.garantias.length,
+    gar || '<p class="ini-vacio">No hay garantías vigentes.</p>', r.garantiasPorVencer > 0);
+
+  // Permutas nuevas sin responder.
+  const perm = r.permutasNuevas.ultimas.map(p => `<div class="ini-item"><p><b>${esc(p.auto)}</b> <span class="hint">código ${esc(p.codigo)}</span></p></div>`).join("");
+  const bloquePerm = tarjeta("Permutas nuevas", r.permutasNuevas.total || "",
+    (perm || '<p class="ini-vacio">No hay pedidos de cotización nuevos.</p>') + (r.permutasNuevas.total ? `<p class="ini-mas"><button type="button" data-ini-ir="v-permutas">Ver permutas</button></p>` : ""), r.permutasNuevas.total > 0);
+
+  // Lo que falta completar: publicaciones incompletas y vendidos sin documentos de entrega.
+  const falta = [
+    ...r.sinEntrega.map((v, i) => `<div class="ini-item"><p>${autoLink(v.slug, v.auto)} <span class="hint">vendido</span></p><p class="quien">Faltan los documentos de entrega.</p>
+      <div class="row"><button class="btn ghost sm" type="button" data-ini-entrega="${i}">Documentos de entrega</button></div></div>`),
+    ...r.incompletos.map(c => `<div class="ini-item"><p>${autoLink(c.slug, c.auto)} <span class="hint">código ${c.codigo}</span></p><p class="quien">Falta: ${esc(c.falta.join(", "))}.</p></div>`),
+  ];
+  const bloqueFalta = tarjeta("Para completar", falta.length || "",
+    falta.slice(0, 6).join("") + (falta.length > 6 ? `<p class="ini-mas">Y ${falta.length - 6} más.</p>` : "") || '<p class="ini-vacio">Todo completo.</p>');
+
+  $("#ini-bloques").innerHTML = bloqueTransf + bloquePerm + bloqueGar + bloqueFalta;
+  ed = null; vista("v-inicio");
+}
+$("#v-inicio").addEventListener("click", e => {
+  const ir = e.target.closest("[data-ini-ir]"), auto = e.target.closest("[data-ini-auto]");
+  const venta = e.target.closest("[data-ini-venta]"), entrega = e.target.closest("[data-ini-entrega]");
+  if (ir) { e.preventDefault(); irA(ir.dataset.iniIr).catch(err => toast(err.message)); }
+  if (auto) { e.preventDefault(); abrirAuto(auto.dataset.iniAuto).catch(err => toast(err.message)); }
+  if (venta) abrirDocumento("recibo-venta", inicio.transferencias[+venta.dataset.iniVenta].auto, "v-inicio").catch(err => toast(err.message));
+  if (entrega) abrirDocumento("entrega", inicio.sinEntrega[+entrega.dataset.iniEntrega].car, "v-inicio").catch(err => toast(err.message));
+});
 
 // ── ficha del auto ──
 function openEditor(c){
@@ -599,6 +689,11 @@ function openEditor(c){
   $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Reservado" : ""}${c.hidden ? " · Pausado" : ""}${c.vendido ? " · Vendido (no se muestra en la web)" : ""}` : "El código se asigna al guardar.";
   const g = $("#e-garantia");
   g.hidden = !(c && c.garantia); if (c && c.garantia) { g.textContent = textoGarantia(c.garantia); g.className = "garantia " + (c.garantia.vigente ? "vigente" : "vencida"); }
+  // Link del auto para compartir (muestra la foto y el nombre en WhatsApp). Solo si se ve en la web.
+  const comp = $("#e-compartir"), link = c ? `${location.origin}/auto/${c.slug}` : "";
+  comp.hidden = !(c && !c.vendido && !c.hidden);
+  comp.innerHTML = comp.hidden ? "" : `<button class="btn ghost sm" type="button" data-copiar-link="${esc(link)}">Copiar link</button>
+    <a class="btn ghost sm" href="https://wa.me/?text=${encodeURIComponent(link)}" target="_blank" rel="noopener">Compartir por WhatsApp</a>`;
   $("#f-brand").value = c ? c.brand : ""; $("#f-model").value = c ? c.model : ""; $("#f-ver").value = c ? c.ver : "";
   $("#f-year").value = c ? c.year : ""; $("#f-km").value = c ? c.km : "";
   $("#f-cur").value = c && c.precio ? c.precio.moneda : "$"; $("#f-amount").value = c && c.precio ? miles(c.precio.monto) : "";
@@ -716,10 +811,15 @@ $("#e-form").addEventListener("submit", async e => {
 // Vuelve a una sección del panel (o a la ficha de un auto), con los datos actualizados.
 function irA(seccion, slug){
   if (seccion === "v-edit") return abrirAuto(slug);
-  return ({"v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-garantias": abrirGarantias}[seccion] || (() => loadList()))();
+  return ({"v-inicio": abrirInicio, "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-permutas": abrirPermutas}[seccion] || (() => loadList()))();
 }
 const volverDeFicha = () => irA(seccionActual).catch(err => toast(err.message));
 $("#e-back").onclick = $("#e-cancel").onclick = volverDeFicha;
+$("#e-compartir").addEventListener("click", async e => {
+  const b = e.target.closest("[data-copiar-link]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copiarLink); toast("Link copiado: pegalo en WhatsApp o en redes"); }
+  catch { prompt("Copiá el link del auto:", b.dataset.copiarLink); }
+});
 $("#e-del").onclick = () => askDelete(cars.find(c => c.slug === ed.slug));
 $("#new").onclick = () => openEditor(null);
 
@@ -1036,8 +1136,11 @@ async function despuesDeVenta(slug, numero){
 
 // ── datos de la empresa ──
 let empresa = null, logosNuevos = {}, logoEligiendo = null;
+let whatsappWeb = "";
 async function abrirEmpresa(){
-  empresa = await call("GET", "/api/empresa");
+  const [emp, config] = await Promise.all([call("GET", "/api/empresa"), call("GET", "/api/config")]);
+  empresa = emp; whatsappWeb = config.whatsapp;
+  $("#wa-num").value = waLindo(whatsappWeb); mostrarWhatsapp(whatsappWeb);
   logosNuevos = {};
   $("#emp-campos").innerHTML = empresa.campos.map(c => `<label${c.id === "lugar_firma" ? ' class="full"' : ""}><b>${esc(c.etiqueta)}</b><input data-emp="${esc(c.id)}" maxlength="${c.max}" value="${esc(empresa.datos[c.id])}" required></label>`).join("");
   $("#emp-logos").innerHTML = `<label><b>Logos</b></label><div class="row" style="gap:28px;align-items:flex-start">` + Object.entries(empresa.logos).map(([k, l]) => `
@@ -1075,21 +1178,27 @@ $("#v-empresa").addEventListener("submit", async e => {
   e.preventDefault();
   const datos = {}; document.querySelectorAll("[data-emp]").forEach(i => datos[i.dataset.emp] = i.value);
   const numeracion = {}; document.querySelectorAll("[data-num-pv]").forEach(i => { const id = i.dataset.numPv; numeracion[id] = {puntoVenta: +i.value, proximo: +$(`[data-num-prox="${id}"]`).value}; });
-  try { await call("PUT", "/api/empresa", {datos, numeracion, logos: logosNuevos}); toast("Datos de la empresa guardados"); await abrirEmpresa(); }
-  catch (err) { $("#emp-err").textContent = err.message; }
+  $("#emp-err").textContent = "";
+  try {
+    // El WhatsApp de la web se guarda aparte (es público); solo si cambió.
+    const wa = $("#wa-num").value.trim();
+    if (soloDigitos(wa) !== soloDigitos(waLindo(whatsappWeb))) await call("PUT", "/api/config", { whatsapp: wa });
+    await call("PUT", "/api/empresa", {datos, numeracion, logos: logosNuevos});
+    toast("Configuración guardada"); await abrirEmpresa();
+  } catch (err) { $("#emp-err").textContent = err.message; }
 });
 
 // ── sesión ──
 $("#v-login").addEventListener("submit", async e => {
   e.preventDefault(); $("#l-err").textContent = "";
-  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(); contarPermutas(); }
+  try { await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; show("app"); await loadList(false); await abrirInicio(); contarPermutas(); }
   catch (err) { $("#l-err").textContent = err.message; }
 });
 $("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); show("login"); };
 
 (async () => {
   if (location.protocol === "file:") return show("file");
-  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(); contarPermutas(); } else show("login"); }
+  try { const s = await call("GET", "/api/session"); if (s.ok) { show("app"); await loadList(false); await abrirInicio(); contarPermutas(); } else show("login"); }
   catch { show("login"); }
 })();
 </script>
