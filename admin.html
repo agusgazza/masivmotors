@@ -203,6 +203,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <section id="v-permutas" data-vista hidden>
     <div class="row" style="justify-content:space-between;align-items:flex-end">
       <div><h1>Permutas</h1><p class="hint">Los pedidos de cotización que manda la gente desde la web ("Permutar"): para permutar su auto o vendérselo a la agencia. Los más nuevos primero.</p></div>
+      <label class="perm-filtro">Buscar código<input id="perm-buscar" maxlength="12" placeholder="Ej.: 4F2A1C" autocomplete="off" spellcheck="false" style="text-transform:uppercase"></label>
       <label class="perm-filtro">Mostrar<select id="perm-filtro"><option value="abiertas">Nuevas y contactadas</option><option value="nueva">Nuevas</option><option value="contactado">Contactadas</option><option value="cerrada">Cerradas</option><option value="">Todas</option></select></label>
     </div>
     <div class="list" id="perm-list"></div>
@@ -466,32 +467,38 @@ function contarNuevas(){ const n = permutas.filter(p => p.estado === "nueva").le
 async function contarPermutas(){ try { permutas = await call("GET", "/api/permutas"); contarNuevas(); } catch {} }
 async function abrirPermutas(){ permutas = await call("GET", "/api/permutas"); contarNuevas(); pintarPermutas(); ed = null; vista("v-permutas"); }
 function pintarPermutas(){
-  const f = $("#perm-filtro").value;
-  const lista = permutas.filter(p => f === "abiertas" ? p.estado !== "cerrada" : !f || p.estado === f);
+  const f = $("#perm-filtro").value, q = $("#perm-buscar").value.trim().toUpperCase().replace(/[^A-F0-9]/g, "");
+  // Con un código, se busca entre todas (también las cerradas): es el que llega en el mensaje de WhatsApp.
+  const lista = q ? permutas.filter(p => (p.codigo || p.id.slice(-6).toUpperCase()).includes(q))
+    : permutas.filter(p => f === "abiertas" ? p.estado !== "cerrada" : !f || p.estado === f);
   const fecha = iso => { const d = new Date(iso); return d.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) + " " + d.toLocaleTimeString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", minute: "2-digit" }); };
   const fila = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "";
   $("#perm-list").innerHTML = lista.length ? lista.map(p => {
-    const v = p.vehiculo, b = p.busca, c = p.contacto, auto = `${v.marca} ${v.modelo} ${v.anio}`;
-    const msj = `Hola ${c.nombre.split(" ")[0]}! Te escribimos de Masiv Motors por la cotización de tu ${auto}.`;
+    // Las consultas nuevas no traen nombre ni teléfono: la persona escribe por WhatsApp con el código.
+    const v = p.vehiculo, b = p.busca, c = p.contacto || null, auto = `${v.marca} ${v.modelo} ${v.anio}`;
+    const codigo = p.codigo || p.id.slice(-6).toUpperCase();
+    const msj = c ? `Hola ${c.nombre.split(" ")[0]}! Te escribimos de Masiv Motors por la cotización de tu ${auto}.` : "";
     return `<article class="perm ${p.estado}" data-id="${esc(p.id)}">
       <div class="fotos">${p.fotos.map(n => `<a href="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" target="_blank" rel="noopener"><img src="/api/permutas/${esc(p.id)}/fotos/${esc(n)}" alt="" loading="lazy"></a>`).join("")}</div>
-      <div><h2>${esc(auto)} · ${miles(v.km)} km${p.estado === "nueva" ? ' <span class="tag rojo">Nueva</span>' : ""}</h2><p class="hint">Recibida el ${fecha(p.creado)}</p></div>
+      <div><h2>${esc(auto)} · ${miles(v.km)} km${p.estado === "nueva" ? ' <span class="tag rojo">Nueva</span>' : ""}</h2><p class="hint">Código <b style="color:var(--paper);letter-spacing:.06em">${esc(codigo)}</b> · Recibida el ${fecha(p.creado)}</p></div>
       <div class="cols">
         <dl>${fila("Versión", v.version)}${fila("Combustible", v.combustible)}${fila("Caja", v.caja)}${fila("Color", v.color)}${fila("Estado", v.estado)}${fila("Dueños", v.duenos)}${fila("A su nombre", v.titular)}${fila("VTV", v.vtv)}${fila("Detalles", v.detalles)}</dl>
-        <dl><dt>Quiere</dt><dd><b>${esc(b.objetivo || "No lo indicó")}</b></dd>${fila("Busca", b.tipo)}${fila("Qué le gustaría", b.texto)}${fila("Puede sumar", b.suma)}</dl>
-        <dl><dt>Nombre</dt><dd><b>${esc(c.nombre)}</b></dd>${fila("WhatsApp", c.telefono)}${c.email ? `<dt>Email</dt><dd><a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a></dd>` : ""}</dl>
+        <dl><dt>Quiere</dt><dd><b>${esc(b.objetivo || "No lo indicó")}</b></dd>${fila("Le interesa", b.interes)}${fila("Busca", b.tipo)}${fila("Qué le gustaría", b.texto)}${fila("Puede sumar", b.suma)}</dl>
+        ${c ? `<dl><dt>Nombre</dt><dd><b>${esc(c.nombre)}</b></dd>${fila("WhatsApp", c.telefono)}${c.email ? `<dt>Email</dt><dd><a href="mailto:${esc(c.email)}" style="color:inherit">${esc(c.email)}</a></dd>` : ""}</dl>`
+          : `<dl><dt>Contacto</dt><dd>Por WhatsApp: el mensaje que te mandó dice "cotización ${esc(codigo)}". Respondele en ese chat.</dd></dl>`}
       </div>
       <div class="pie">
         <label>Estado<select data-estado>${Object.entries(ESTADO_PERM).map(([k, t]) => `<option value="${k}"${k === p.estado ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label>Nota interna<textarea data-nota rows="1" maxlength="1000" placeholder="Tasación, qué se le ofreció…">${esc(p.nota)}</textarea></label>
         <div class="row">
-          <a class="btn sm" data-wa-perm href="https://wa.me/${waArgentina(c.telefono)}?text=${encodeURIComponent(msj)}" target="_blank" rel="noopener">Responder por WhatsApp</a>
+          ${c && c.telefono ? `<a class="btn sm" data-wa-perm href="https://wa.me/${waArgentina(c.telefono)}?text=${encodeURIComponent(msj)}" target="_blank" rel="noopener">Responder por WhatsApp</a>` : ""}
           <button class="btn danger sm" type="button" data-del-perm>Eliminar</button>
         </div>
       </div>
     </article>`; }).join("") : `<p class="hint">${permutas.length ? "No hay pedidos con ese filtro." : "Todavía no llegó ningún pedido de cotización. Cuando alguien complete el formulario de la web, aparece acá."}</p>`;
 }
 $("#perm-filtro").addEventListener("change", pintarPermutas);
+$("#perm-buscar").addEventListener("input", pintarPermutas);
 async function guardarPermuta(id, cambios){
   const p = await call("POST", "/api/permutas/" + id, cambios);
   permutas = permutas.map(x => x.id === id ? p : x); contarNuevas();
@@ -510,7 +517,7 @@ $("#perm-list").addEventListener("click", async e => {
   // Al responder, una consulta nueva pasa sola a "Contactado".
   if (e.target.closest("[data-wa-perm]") && p.estado === "nueva") { guardarPermuta(p.id, { estado: "contactado" }).then(pintarPermutas).catch(err => toast(err.message)); }
   if (e.target.closest("[data-del-perm]")) {
-    $("#m-text").textContent = `¿Eliminar la consulta de ${p.contacto.nombre} por su ${p.vehiculo.marca} ${p.vehiculo.modelo}? Se borran definitivamente sus datos y sus fotos: no se puede deshacer.`;
+    $("#m-text").textContent = `¿Eliminar la consulta ${p.codigo || p.id.slice(-6).toUpperCase()}${p.contacto ? ` de ${p.contacto.nombre}` : ""} por su ${p.vehiculo.marca} ${p.vehiculo.modelo}? Se borran definitivamente sus datos y sus fotos: no se puede deshacer.`;
     $("#modal").hidden = false;
     $("#m-ok").onclick = async () => {
       $("#modal").hidden = true;

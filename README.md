@@ -37,7 +37,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | Archivo | Contenido |
 | --- | --- |
 | `autos.json` | Patente, precio de referencia y entrega (fecha y vencimiento de la garantía) de cada auto. |
-| `permutas/` | Consultas de permuta de la web: datos de contacto y fotos del auto. |
+| `permutas/` | Consultas de permuta de la web: datos y fotos del auto (las anteriores al cambio, también nombre y teléfono). |
 | `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
 | `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
 | `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
@@ -101,12 +101,14 @@ Las plantillas originales y los logos en alta calidad están en `docs/documentos
 
 ## Permutas
 
-La web tiene una sección de cotización ("¿Cuánto vale tu auto?"), a la que lleva el menú **Permutar**. Es un formulario: la persona sube fotos de su auto (al menos 1, hasta 12), completa marca, modelo, año y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles), qué quiere hacer (permutarlo por otro, vendérselo a la agencia o todavía no sabe; obligatorio), qué le gustaría llevarse si permuta y su nombre y WhatsApp.
+La web tiene una sección de cotización ("¿Cuánto vale tu auto?"), a la que lleva el menú **Permutar**, y también el botón "Entregar mi auto en parte de pago" de cada auto. Es un formulario: la persona sube fotos de su auto (al menos 1, hasta 12), elige año y marca de una lista (o escribe la marca si no está, por ejemplo una moto), completa modelo y kilometraje (obligatorios), datos opcionales (versión, combustible, caja, estado, dueños, VTV, detalles) y qué quiere hacer (permutarlo, vendérselo a la agencia o todavía no sabe; obligatorio). Si quiere permutar, puede elegir el auto del stock que le interesa.
+
+**No pide nombre, WhatsApp ni email:** al enviar se abre WhatsApp con el resumen y la persona lo manda desde su número. El mensaje lleva un **código de cotización** (por ejemplo "cotización 38AE1C"); en la pestaña Permutas del panel se busca por ese código para ver las fotos y los datos. Las consultas anteriores a este cambio conservan el nombre y el teléfono que se cargaron.
 
 - Las fotos se achican en el navegador antes de enviarse (lado mayor 1600 px), así suben rápido desde el celular.
 - Cada consulta se guarda en **`data/privado/permutas/<fecha-hora-código>/`**: `consulta.json` y las fotos. Es privado como el resto de `data/privado/`: no se sube al repo y el servidor no lo sirve por URL.
-- En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña). Desde ahí se responde por WhatsApp con un mensaje armado, se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció. Al responder, una consulta nueva pasa sola a Contactado. Eliminar la borra del todo, con sus fotos.
-- Protección contra abuso: hasta 5 consultas por hora desde una misma conexión, solo imágenes de verdad (JPG, PNG o WebP) y un campo invisible que descarta los envíos de robots.
+- En el panel, la pestaña **Permutas** las muestra con sus fotos (las nuevas primero y con un contador en la pestaña), con un buscador por código. Desde ahí se cambia el estado (Nueva, Contactado, Cerrada) y se anotan la tasación o lo que se le ofreció; la respuesta se da en el chat de WhatsApp donde llegó el código. Eliminar la borra del todo, con sus fotos.
+- Protección contra abuso: hasta 5 consultas por hora desde una misma conexión (con la sesión del panel iniciada no cuenta, para poder probar), solo imágenes de verdad (JPG, PNG o WebP) y un campo invisible que descarta los envíos de robots.
 
 Al enviar, además de guardarse en el panel, se abre WhatsApp con un resumen de todo lo que completó la persona, para que la conversación siga por ahí.
 

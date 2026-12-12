@@ -340,13 +340,19 @@ async function api(req, res, route, url) {
     const ip = req.socket.remoteAddress || "?";
     const hora = Date.now() - 60 * 60 * 1000;
     const previos = (envios.get(ip) || []).filter(t => t > hora);
-    if (previos.length >= 5) throw httpError(429, "Ya recibimos varias consultas desde tu conexión. Probá de nuevo en un rato o escribinos por WhatsApp.");
+    // El límite es para el público: con la sesión del panel iniciada (la agencia probando) no cuenta.
+    if (previos.length >= 5 && !sessionToken(req)) throw httpError(429, "Ya recibimos varias consultas desde tu conexión. Probá de nuevo en un rato o escribinos por WhatsApp.");
     const body = await readJson(req, MAX_PERMUTA);
     // Campo trampa: es invisible para las personas; si viene completo es un robot. Se responde ok sin guardar.
     if (body.sitio) return send(res, 200, { ok: true });
-    const r = permutas.crear(body, { anioActual: +ahoraArgentina().anio });
-    envios.set(ip, [...previos, Date.now()]);
-    return send(res, 200, { ok: true, id: r.id });
+    // El auto del stock que le interesa, por su código público (solo autos que se ven en la web).
+    const autoPorCodigo = cod => {
+      const c = readCars().find(x => x.codigo === cod && !x.hidden);
+      return c ? [c.brand, c.model, c.ver, c.year].filter(Boolean).join(" ").replace(/\s+/g, " ") + ` (código ${c.codigo})` : null;
+    };
+    const r = permutas.crear(body, { anioActual: +ahoraArgentina().anio, autoPorCodigo });
+    if (!sessionToken(req)) envios.set(ip, [...previos, Date.now()]);
+    return send(res, 200, { ok: true, id: r.id, codigo: r.codigo });
   }
 
   const token = sessionToken(req);

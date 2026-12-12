@@ -463,8 +463,7 @@ const JPG = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 
 const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString("base64");
 const permuta = (extra = {}) => ({
   vehiculo: { marca: "Peugeot", modelo: "208", version: "1.6 Allure", anio: 2018, km: "85.000", combustible: "Nafta", caja: "Manual", estado: "Muy bueno", duenos: "1", titular: "Sí", vtv: "Sí", detalles: "Service al día.\nCubiertas nuevas." },
-  busca: { objetivo: "Permutarlo por otro", tipo: "SUV", texto: "Algo más grande para la familia", suma: "US$ 3.000" },
-  contacto: { nombre: "Martina Ruiz", telefono: "11 6000-1234", email: "martina@example.com" },
+  busca: { objetivo: "Permutarlo por otro", interes: "" },
   fotos: [JPG, PNG], ...extra,
 });
 // Un cliente sin sesión y con una IP de origen propia no existe en Node: cada prueba usa el mismo cliente anónimo.
@@ -488,15 +487,35 @@ test("permutas: la web envía una consulta sin sesión y queda guardada en priva
   assert.equal((await anon("GET", `/api/permutas/${r.json.id}/fotos/foto-01.jpg`)).status, 401);
 });
 
-test("permutas: obligatorios (fotos, marca, modelo, año, km y contacto) y opciones cerradas", async () => {
+test("permutas: sin datos personales; devuelve un código para encontrarla desde WhatsApp", async () => {
+  const r = await enviarPermuta(permuta({ contacto: { nombre: "No se pide", telefono: "11 6000-1234", email: "x@example.com" } }));
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.codigo, /^[0-9A-F]{6}$/);
+  assert.equal(r.json.codigo, r.json.id.slice(-6).toUpperCase());
+  const c = JSON.parse(fs.readFileSync(path.join(PRIV, "permutas", r.json.id, "consulta.json"), "utf8"));
+  assert.equal(c.codigo, r.json.codigo);
+  assert.equal(c.contacto, undefined, "aunque la manden, no se guardan nombre, teléfono ni email");
+  assert.ok(!JSON.stringify(c).includes("6000-1234"));
+});
+
+test("permutas: el auto del stock que le interesa se guarda por su código, solo si quiere permutar", async () => {
+  const etios = leerCars().find(c => c.slug === ETIOS);
+  const guardada = async busca => { const r = await api("POST", "/api/permutas", permuta({ busca })); assert.equal(r.status, 200, r.text);
+    return JSON.parse(fs.readFileSync(path.join(PRIV, "permutas", r.json.id, "consulta.json"), "utf8")).busca; };
+  assert.match((await guardada({ objetivo: "Permutarlo por otro", interes: String(etios.codigo) })).interes, new RegExp(`^Toyota Etios .*\\(código ${etios.codigo}\\)$`));
+  assert.equal((await guardada({ objetivo: "Vendérselo a la agencia", interes: String(etios.codigo) })).interes, "", "si lo vende, no importa qué auto le interesa");
+  assert.equal((await guardada({ objetivo: "Permutarlo por otro", interes: "99999" })).interes, "", "un código que no existe no se guarda");
+  assert.equal((await guardada({ objetivo: "Permutarlo por otro", interes: "<script>" })).interes, "");
+});
+
+test("permutas: obligatorios (fotos, marca, modelo, año y km) y opciones cerradas", async () => {
   const casos = [
     [{ fotos: [] }, /al menos una foto/],
     [{ fotos: [JPG, "data:image/jpeg;base64,PGh0bWw+"] }, /no es una imagen/],
+    [{ vehiculo: { ...permuta().vehiculo, marca: "" } }, /marca/],
     [{ vehiculo: { ...permuta().vehiculo, modelo: " " } }, /modelo/],
     [{ vehiculo: { ...permuta().vehiculo, anio: 1800 } }, /año/],
     [{ vehiculo: { ...permuta().vehiculo, km: "" } }, /kilometraje/],
-    [{ contacto: { nombre: "Ana", telefono: "123" } }, /teléfono/],
-    [{ contacto: { nombre: "", telefono: "11 6000-1234" } }, /nombre/],
   ];
   for (const [extra, msj] of casos) {
     const r = await api("POST", "/api/permutas", permuta(extra));
