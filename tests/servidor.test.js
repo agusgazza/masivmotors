@@ -29,10 +29,37 @@ const VIEJO = "0001-00000050";
 const htmlViejo = completar(fs.readFileSync(path.join(RAIZ, "docs", "recibo-sena", "recibo-sena-template.html"), "utf8"),
   { ...JSON.parse(fs.readFileSync(path.join(RAIZ, "docs", "recibo-sena", "datos-ejemplo.json"), "utf8")), numero_recibo: VIEJO, logo_src: "data:image/png;base64,AAAA" });
 
+// BCRA simulado: nunca se consulta el BCRA real ni a personas reales.
+// 31222333 → 20312223334: situación 1 y 2 (apto). 25111222 → 27251112229: situación 3 (no apto).
+// 40111222: no figura (no bancarizado). 99999999: el BCRA falla.
+const BCRA = {
+  "20312223334": { deudas: { identificacion: 20312223334, denominacion: "PRUEBA JUAN", periodos: [{ periodo: "202611", entidades: [
+    { entidad: "BANCO DE PRUEBA", situacion: 1, monto: 350, diasAtrasoPago: 0 }, { entidad: "TARJETA DE PRUEBA", situacion: 2, monto: 90, diasAtrasoPago: 0 }] }] },
+    historicas: { periodos: [{ periodo: "202611", entidades: [{ entidad: "BANCO DE PRUEBA", situacion: 1, monto: 350 }] }] } },
+  "27251112229": { deudas: { identificacion: 27251112229, denominacion: "PRUEBA MARIA", periodos: [{ periodo: "202611", entidades: [
+    { entidad: "FINANCIERA DE PRUEBA", situacion: 3, monto: 1200, diasAtrasoPago: 75 }] }] } },
+};
+const pedidosBcra = [];
+let bcraBase = "";
+function iniciarBcra() {
+  return new Promise(resolve => {
+    const s = http.createServer((req, res) => {
+      pedidosBcra.push(req.url);
+      const m = /^\/Deudas\/(?:(Historicas|ChequesRechazados)\/)?(\d+)$/.exec(req.url);
+      const cuil = m && m[2], tipo = m && (m[1] === "Historicas" ? "historicas" : m[1] === "ChequesRechazados" ? "cheques" : "deudas");
+      if (cuil && cuil.includes("99999999")) { res.writeHead(500); return res.end('{"status":500}'); }
+      const datos = cuil && BCRA[cuil] && BCRA[cuil][tipo];
+      res.writeHead(datos ? 200 : 404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(datos ? { status: 200, results: datos } : { status: 404, errorMessages: ["No se encontró datos para la identificación ingresada."] }));
+    });
+    s.listen(0, "127.0.0.1", () => { bcraBase = `http://127.0.0.1:${s.address().port}`; s.unref(); resolve(); });
+  });
+}
+
 const servidores = [];
 function iniciar() {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, ["server.js", "--puerto=0", `--datos=${DATOS}`, `--img=${IMG}`], { cwd: RAIZ });
+    const p = spawn(process.execPath, ["server.js", "--puerto=0", `--datos=${DATOS}`, `--img=${IMG}`, `--bcra=${bcraBase}`], { cwd: RAIZ });
     servidores.push(p);
     let out = "";
     p.stdout.on("data", d => { out += d; const m = /localhost:(\d+)\//.exec(out); if (m) resolve({ base: `http://127.0.0.1:${m[1]}`, puerto: +m[1], salida: () => out }); });
@@ -71,6 +98,7 @@ before(async () => {
   fs.writeFileSync(path.join(dirSena, VIEJO + ".html"), htmlViejo);
   fs.writeFileSync(path.join(dirSena, VIEJO + ".json"), JSON.stringify({ tipo: "recibo-sena", nombre: "Recibo de seña", numero: VIEJO, estado: "vigente", creado: "2026-12-01T12:00:00.000Z", fecha: "2026-12-01",
     auto: { slug: "auto-de-la-etapa-1", codigo: 99, descripcion: "Auto viejo", dominio: "AB123CD" }, comprador: { dni: "30123456", nombre: "Lucía Fernández" }, operacion: {}, ejemplares: ["Original"], resumen: "Seña vieja", datos: {}, anulacion: null }));
+  await iniciarBcra();
   srv = await iniciar();
   api = cliente(srv.base);
   assert.equal((await api("POST", "/api/login", { user: "admin", pass: "masiv-1365" })).status, 200);
@@ -470,7 +498,7 @@ test("link propio de cada auto: vista previa con foto y nombre, sin precio", asy
 test("usuarios: el primer administrador se crea solo y la clave se guarda cifrada", async () => {
   const s = (await api("GET", "/api/session")).json;
   assert.equal(s.usuario.usuario, "admin");
-  assert.equal(s.usuario.permisos.length, 7, "el primero tiene todos los permisos");
+  assert.equal(s.usuario.permisos.length, 8, "el primero tiene todos los permisos");
   const archivo = fs.readFileSync(path.join(PRIV, "usuarios.json"), "utf8");
   assert.ok(!archivo.includes("masiv-1365"), "la clave no se guarda");
   assert.match(archivo, /"clave": "scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}"/);
@@ -537,6 +565,52 @@ test("usuarios: crear con permisos, editarlos, desactivar y cambiar claves; cada
   assert.equal((await cliente(srv.base)("POST", "/api/login", { user: "juan.perez", pass: "nueva-clave-33" })).status, 200);
 });
 
+test("crédito: apto con situación 1 o 2, no apto con 3 o sin deudas; no se guarda nada y pide permiso", async () => {
+  // Apto: el DNI se convierte en los dos CUIL posibles; uno figura.
+  let r = await api("POST", "/api/credito", { documento: "31.222.333" });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.resultado, "apto");
+  assert.deepEqual(r.json.consultados, ["20312223334", "27312223339"]);
+  assert.equal(r.json.personas.length, 1);
+  const p = r.json.personas[0];
+  assert.equal(p.nombre, "PRUEBA JUAN");
+  assert.equal(p.peorSituacion, 2);
+  assert.equal(p.deudaTotal, 440000);
+  assert.ok(pedidosBcra.includes("/Deudas/ChequesRechazados/20312223334"), "también busca cheques rechazados");
+
+  // No apto: situación 3, con el motivo.
+  r = await api("POST", "/api/credito", { documento: "25111222" });
+  assert.equal(r.json.resultado, "no-apto");
+  assert.match(r.json.personas[0].motivos[0], /Situación 3 \(riesgo medio\) en FINANCIERA DE PRUEBA, 75 días de atraso/);
+
+  // No apto: no figura en ningún banco (no bancarizado). Con CUIL busca solo ese.
+  r = await api("POST", "/api/credito", { documento: "40111222" });
+  assert.equal(r.json.resultado, "no-apto");
+  assert.equal(r.json.personas.length, 0);
+  assert.match(r.json.motivos[0], /no está bancarizado/);
+  r = await api("POST", "/api/credito", { documento: "20-31222333-4" });
+  assert.deepEqual(r.json.consultados, ["20312223334"]);
+
+  // Errores: documento mal escrito y BCRA caído (sin veredicto).
+  assert.match((await api("POST", "/api/credito", { documento: "123" })).json.error, /7 u 8 números/);
+  r = await api("POST", "/api/credito", { documento: "99999999" });
+  assert.equal(r.status, 502);
+  assert.match(r.json.error, /BCRA no respondió bien/);
+
+  // No queda guardado en ningún lado.
+  const todo = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? todo(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of todo(DATOS)) for (const buscado of ["31222333", "PRUEBA JUAN", "FINANCIERA DE PRUEBA"])
+    assert.ok(!fs.readFileSync(f, "utf8").includes(buscado), `${f} contiene ${buscado}`);
+
+  // Sin el permiso, no se puede consultar.
+  await api("POST", "/api/usuarios", { nombre: "Sin Crédito", usuario: "sincredito", clave: "clave-segura-9", permisos: ["publicaciones"] });
+  const otro = cliente(srv.base);
+  await otro("POST", "/api/login", { user: "sincredito", pass: "clave-segura-9" });
+  r = await otro("POST", "/api/credito", { documento: "31222333" });
+  assert.equal(r.status, 403);
+  assert.match(r.json.error, /consultar crédito/);
+});
+
 test("usuarios: siempre queda alguien que pueda administrar usuarios", async () => {
   const { usuarios: lista, yo } = (await api("GET", "/api/usuarios")).json;
   const admin = lista.find(u => u.id === yo);
@@ -564,7 +638,7 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);
   }
   const anon = cliente(srv.base);
-  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["GET", "/api/localidades?q=tigre"], ["GET", "/api/usuarios"], ["POST", "/api/usuarios"], ["POST", "/api/mi-clave"], ["GET", "/api/inicio"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
+  for (const [m, ruta] of [["GET", "/api/cars"], ["GET", "/api/senas"], ["GET", "/api/localidades?q=tigre"], ["GET", "/api/usuarios"], ["POST", "/api/usuarios"], ["POST", "/api/credito"], ["POST", "/api/mi-clave"], ["GET", "/api/inicio"], ["POST", `/api/cars/${ETIOS}/visible`], ["GET", "/api/vendidos"], ["GET", "/api/garantias"], ["GET", "/api/empresa"], ["GET", "/api/documentos"], ["GET", "/api/documentos/tipos"],
     ["GET", "/api/compradores/30123456"], ["GET", "/api/documentos/recibo-sena/0001-00000124"], ["GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL],
     ["POST", "/api/documentos/recibo-venta"], ["POST", "/api/documentos/entrega/vista-previa"], ["POST", "/api/documentos/recibo-sena/0001-00000125/anular"]]) {
     const r = await anon(m, ruta, m === "POST" ? sena(GOL) : undefined);

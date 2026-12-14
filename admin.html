@@ -129,7 +129,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 /* permisos: lo que el usuario no puede hacer no se muestra (el servidor igual lo controla) */
 .sin-publicaciones [data-permiso="publicaciones"],.sin-eliminar [data-permiso="eliminar"],.sin-documentos [data-permiso="documentos"],
 .sin-anular [data-permiso="anular"],.sin-permutas [data-permiso="permutas"],.sin-configuracion [data-permiso="configuracion"],
-.sin-usuarios [data-permiso="usuarios"]{display:none!important}
+.sin-usuarios [data-permiso="usuarios"],.sin-credito [data-permiso="credito"]{display:none!important}
 .modal>form{background:var(--panel);border:1px solid var(--line);padding:26px;max-width:460px;width:100%;display:grid;gap:14px;max-height:92vh;overflow:auto}
 .u-sub{display:inline;font-family:var(--display);font-stretch:115%;text-transform:uppercase;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute)}
 .u-permisos{display:grid;gap:8px}
@@ -166,6 +166,22 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .ini-vacio{margin:0;color:var(--mute);font-size:.9rem}
 .ini-mas{margin:10px 0 0;font-size:.86rem}
 .ini-mas button{all:unset;cursor:pointer;color:var(--amber);text-decoration:underline}
+/* consulta crediticia */
+.cr{background:var(--panel);border:1px solid var(--line);padding:16px 18px;margin:20px 0 0}
+.cr form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.cr form label{flex:1 1 220px;margin:0}
+.cr-res{margin-top:14px;display:grid;gap:12px}
+.cr-persona{border-left:6px solid var(--line);padding:4px 0 4px 14px;display:grid;gap:6px}
+.cr-persona.apto{border-color:#2f8f4e}.cr-persona.no-apto{border-color:#c0392b}
+.cr-veredicto{font-family:var(--display);font-stretch:115%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:1.5rem;line-height:1}
+.apto .cr-veredicto{color:#4cc274}.no-apto .cr-veredicto{color:#ff6b5b}
+.cr-persona p,.cr-persona ul{margin:0;font-size:.9rem}
+.cr-persona ul{padding-left:18px}
+.cr-avisos{color:#e0b456}
+.cr-tabla{width:100%;border-collapse:collapse;font-size:.84rem}
+.cr-tabla td,.cr-tabla th{border-top:1px solid var(--line);padding:5px 8px 5px 0;text-align:left;vertical-align:top}
+.cr-tabla th{color:var(--mute);font-weight:400}
+.cr-tabla .mal{color:#ff6b5b;font-weight:700}
 .cuando{display:inline-block;font-size:.72rem;font-weight:700;padding:.1em .5em;margin-left:6px;border:1px solid var(--line);color:var(--paper);vertical-align:middle}
 .cuando.hoy,.cuando.atrasada{border-color:#6b4a10;color:var(--amber)}
 .cuando.atrasada{border-color:#5a2320;color:#ff6b65}
@@ -242,6 +258,18 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Inicio: el resumen del día ── -->
   <section id="v-inicio" data-vista hidden>
     <div><h1>Hoy</h1><p class="hint" id="ini-fecha"></p></div>
+    <!-- Consulta crediticia (BCRA): no se guarda nada -->
+    <section class="cr" data-permiso="credito">
+      <h2 style="margin:0 0 4px;font-size:.92rem">Consultar crédito</h2>
+      <p class="hint" style="margin:0 0 12px">Busca en la Central de Deudores del BCRA. Apto: bancarizado y con situación 1 o 2 en todas sus deudas. No se guarda nada.</p>
+      <form id="cr-form" novalidate autocomplete="off">
+        <label><b>DNI o CUIL del cliente</b><input id="cr-doc" inputmode="numeric" maxlength="13" placeholder="Ej.: 12.345.678"></label>
+        <button class="btn" id="cr-btn">Consultar</button>
+        <button class="btn ghost" type="button" id="cr-limpiar" hidden>Limpiar</button>
+      </form>
+      <p class="err" id="cr-err"></p>
+      <div class="cr-res" id="cr-res" aria-live="polite"></div>
+    </section>
     <div class="ini-numeros" id="ini-numeros"></div>
     <div class="ini-grid" id="ini-bloques"></div>
   </section>
@@ -1248,12 +1276,39 @@ $("#v-login").addEventListener("submit", async e => {
   try { const r = await call("POST", "/api/login", {user: $("#l-user").value, pass: $("#l-pass").value}); $("#l-pass").value = ""; aplicarPermisos(r.usuario); show("app"); await loadList(false); await abrirInicio(); contarPermutas(); }
   catch (err) { $("#l-err").textContent = err.message; }
 });
-$("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); show("login"); };
+$("#logout").onclick = async () => { await call("POST", "/api/logout").catch(() => {}); $("#cr-limpiar").click(); show("login"); };
 
 // ── usuario conectado y permisos ──
 // Lo que el usuario no puede hacer se oculta (clases sin-<permiso> en el body); el servidor igual lo controla.
 let yo = null;
-const PERMISOS_IDS = ["publicaciones", "eliminar", "documentos", "anular", "permutas", "configuracion", "usuarios"];
+const PERMISOS_IDS = ["publicaciones", "eliminar", "documentos", "credito", "anular", "permutas", "configuracion", "usuarios"];
+
+// ── consulta crediticia (BCRA) ──
+const fmtCuil = c => `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}`;
+const fmtPesosCr = n => "$ " + Math.round(n).toLocaleString("es-AR");
+function pintarCredito(r){
+  const lista = arr => arr && arr.length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const bloques = r.personas.length ? r.personas.map(p => `
+    <div class="cr-persona ${p.resultado}">
+      <div class="cr-veredicto">${p.resultado === "apto" ? "Apto" : "No apto"}</div>
+      <p><b>${esc(p.nombre || "Sin nombre")}</b> · CUIL ${fmtCuil(p.cuil)}${p.periodo ? ` · datos a ${esc(p.periodo)}` : ""}</p>
+      ${lista(p.motivos)}
+      ${p.avisos.length ? `<div class="cr-avisos"><b style="font-size:.8rem">Para tener en cuenta</b>${lista(p.avisos)}</div>` : ""}
+      ${p.entidades.length ? `<table class="cr-tabla"><tr><th>Entidad</th><th>Situación</th><th>Deuda</th></tr>${p.entidades.map(e => `<tr><td>${esc(e.entidad)}</td><td class="${e.situacion > 2 ? "mal" : ""}">${e.situacion} · ${esc(e.situacionNombre)}${e.diasAtraso ? ` (${e.diasAtraso} días)` : ""}</td><td>${fmtPesosCr(e.monto)}</td></tr>`).join("")}<tr><th>Total</th><td></td><td><b>${fmtPesosCr(p.deudaTotal)}</b></td></tr></table>` : ""}
+    </div>`).join("")
+    : `<div class="cr-persona no-apto"><div class="cr-veredicto">No apto</div>${lista(r.motivos)}${r.avisos ? `<div class="cr-avisos">${lista(r.avisos)}</div>` : ""}</div>`;
+  const varias = r.personas.length > 1 ? `<p class="hint" style="margin:0">Hay dos personas con ese número de documento: fijate cuál es por el nombre.</p>` : "";
+  $("#cr-res").innerHTML = varias + bloques + `<p class="hint" style="margin:0">Es una precalificación con los datos del BCRA; la aprobación final es del banco.</p>`;
+}
+$("#cr-form").addEventListener("submit", async e => {
+  e.preventDefault(); $("#cr-err").textContent = ""; $("#cr-res").innerHTML = "";
+  const btn = $("#cr-btn"); btn.disabled = true; btn.textContent = "Consultando…";
+  try { pintarCredito(await call("POST", "/api/credito", {documento: $("#cr-doc").value})); $("#cr-limpiar").hidden = false; }
+  catch (err) { $("#cr-err").textContent = err.message; }
+  finally { btn.disabled = false; btn.textContent = "Consultar"; }
+});
+// Limpiar: que no quede a la vista la situación de un cliente.
+$("#cr-limpiar").onclick = () => { $("#cr-doc").value = ""; $("#cr-res").innerHTML = ""; $("#cr-err").textContent = ""; $("#cr-limpiar").hidden = true; $("#cr-doc").focus(); };
 const tiene = p => !!(yo && yo.permisos.includes(p));
 function aplicarPermisos(u){
   yo = u;

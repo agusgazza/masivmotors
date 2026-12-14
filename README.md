@@ -28,6 +28,16 @@ Hace falta tener [Node.js](https://nodejs.org) instalado.
 
 Cada persona entra con su propio usuario y clave. La primera vez que arranca el servidor se crea el administrador con el usuario y la clave de `ADMIN_USER` y `ADMIN_PASS` (si no están definidas, los valores de respaldo que están al principio de `server.js`). Después, cada uno cambia su clave con **Mi clave**, arriba a la derecha. Antes de publicar el sitio en internet, definí esas variables o cambiá la clave del administrador.
 
+### Consulta crediticia (BCRA)
+
+En **Inicio → Consultar crédito** se escribe el DNI o el CUIL del cliente y el panel consulta la [Central de Deudores del BCRA](https://www.bcra.gob.ar/archivos/Catalogo/Content/files/pdf/central-deudores-v1.pdf) (API pública, gratis y sin clave). Con el DNI se buscan los dos CUIL posibles (20 y 27, o 23). Las reglas están en `lib/credito.js`:
+
+- **Apto:** figura en la Central de Deudores (está bancarizado) y tiene situación 1 o 2 en todas sus deudas.
+- **No apto:** situación 3, 4 o 5 en alguna entidad, o no figura en la Central de Deudores (sin deudas no hay historial ni scoring).
+- **Para tener en cuenta** (no cambia el resultado): situación 3 o peor en los últimos 12 meses, cheques rechazados sin pagar, refinanciaciones y juicios.
+
+No se guarda nada: ni el documento ni el resultado. Los datos del BCRA son mensuales y la aprobación final es del banco.
+
 ### Usuarios y permisos
 
 En **Configuración → Usuarios**, quien tiene el permiso de Usuarios crea usuarios, edita sus permisos cuando quiera, les pone una clave nueva y los desactiva (desactivar corta el acceso enseguida y no borra lo que hizo esa persona). Ver la información es para todos; los permisos son para hacer cambios:
@@ -37,6 +47,7 @@ En **Configuración → Usuarios**, quien tiene el permiso de Usuarios crea usua
 | Publicaciones | Crear, editar, pausar y ordenar autos. |
 | Eliminar publicaciones | Borrar autos del todo. |
 | Documentos | Generar recibos de seña y de venta y documentos de entrega. |
+| Consultar crédito | Consultar en el BCRA si un cliente es apto para el crédito. |
 | Anular documentos | Anular recibos y documentos de entrega. |
 | Permutas | Cambiar el estado, anotar y eliminar consultas de permuta. |
 | Configuración | WhatsApp de la web, datos de la empresa, logos y numeración. |

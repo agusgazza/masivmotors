@@ -17,6 +17,7 @@ const { miles } = require("./lib/letras");
 const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
 const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
+const { crearCredito } = require("./lib/credito");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
@@ -56,6 +57,8 @@ const ESTADOS = ["disponible", "senado"];
 
 const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
 const usuarios = crearUsuarios({ almacen, inicial: { usuario: ADMIN_USER, clave: ADMIN_PASS } });
+// Consulta crediticia en el BCRA (--bcra=URL o MASIV_BCRA_URL solo para pruebas con un BCRA simulado).
+const credito = crearCredito(arg("bcra") || process.env.MASIV_BCRA_URL ? { base: arg("bcra") || process.env.MASIV_BCRA_URL } : {});
 // Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
 const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas") });
 const MAX_PERMUTA = 60 * 1024 * 1024;
@@ -480,6 +483,11 @@ async function api(req, res, route, url) {
     usuarios.cambiarMiClave(yo.id, body.actual, body.nueva);
     cerrarSesionesDe(yo.id, token);
     return send(res, 200, { ok: true });
+  }
+  // Consulta crediticia: el documento va en el cuerpo (no en la URL) y no se guarda nada.
+  if (route === "/api/credito" && method === "POST") {
+    exigir("credito", "consultar crédito");
+    return send(res, 200, await credito.consultar((await readJson(req)).documento));
   }
   if (route === "/api/usuarios" && method === "GET") { exigir("usuarios", "ver los usuarios"); return send(res, 200, { usuarios: usuarios.listar(), permisos: PERMISOS, perfiles: PERFILES, yo: yo.id }); }
   if (route === "/api/usuarios" && method === "POST") { exigir("usuarios", "crear usuarios"); return send(res, 201, usuarios.crear(await readJson(req), yo)); }
