@@ -95,7 +95,8 @@ section.block{padding-block:clamp(56px,8vw,112px)}
 .car:hover .ph::after,.car:focus-visible .ph::after{width:100%}
 .car .meta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:14px}
 .car h3{font-family:var(--display);font-stretch:118%;font-weight:800;font-size:1.02rem;letter-spacing:.01em;text-transform:uppercase;margin:0;line-height:1.15}
-.car .price{font-family:var(--display);font-stretch:112%;font-weight:700;font-size:.98rem;white-space:nowrap}
+.car .price{font-family:var(--display);font-stretch:112%;font-weight:700;font-size:1.05rem;white-space:nowrap;margin-top:6px}
+.car .price.consultar{font-family:var(--body);font-weight:500;font-size:.88rem;color:var(--mute)}
 .car .sub{color:var(--mute);font-size:.9rem;margin-top:3px}
 
 /* how it works */
@@ -333,6 +334,8 @@ footer img{height:26px;width:auto;opacity:.9}
   .car h3{font-size:.86rem}
   .car .meta{padding-top:9px}
   .car .sub{font-size:.78rem}
+  .car .price{font-size:.92rem;margin-top:4px}
+  .car .price.consultar{font-size:.78rem}
   .badges{top:8px;left:8px;right:8px;gap:4px;flex-wrap:wrap}
   .badge,.count{font-size:.66rem;padding:.3em .6em}
   .badge.num{display:none} /* los km ya están debajo de la foto */
@@ -635,6 +638,8 @@ const reservado = c => c.estado === "senado";
 // "Volkswagen Suran 1.6 Comfortline 2011": identifica el auto en los mensajes de WhatsApp, junto con su código.
 const nombreAuto = c => [c.brand, c.model, c.ver, c.year].filter(Boolean).join(" ").replace(/\s+/g, " ");
 const msgPrecio = c => `Hola, quiero consultar el precio del ${nombreAuto(c)} (código ${c.codigo})`;
+// Precio publicado desde el panel ("Mostrar el precio en la web"). Sin precio, se consulta por WhatsApp.
+const precioTxt = c => c.precio ? `${c.precio.moneda} ${c.precio.monto.toLocaleString("es-AR")}` : "";
 const coverOf = c => { const f = c.cover || (c.photos || [])[0]; return f ? `img/${c.slug}/${f}` : "img/logo.png"; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const waLink = text => "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(text);
@@ -653,6 +658,9 @@ let fSel = "", sSel = "";
 $("#chips").innerHTML = filters.map(([v, l, n]) => `<button type="button" class="chip" data-f="${esc(v)}" aria-pressed="${v === ""}">${esc(l)}<b class="num">${n}</b></button>`).join("");
 $("#chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; fSel = b.dataset.f; $("#chips").querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b)); renderGrid(); });
 $("#sort").addEventListener("change", e => { sSel = e.target.value; renderGrid(); });
+// Ordenar por precio solo si todos los precios publicados están en la misma moneda (pesos y dólares no se comparan).
+{ const monedas = new Set(CARS.filter(c => c.precio).map(c => c.precio.moneda));
+  if (monedas.size === 1) $("#sort").insertAdjacentHTML("beforeend", '<option value="p">Menor precio</option><option value="P">Mayor precio</option>'); }
 // Al principio se ven pocos autos (6 en computadora, 4 en el celular) para llegar rápido al resto de la página;
 // "Ver los N autos" despliega todos. Con un filtro elegido se ven todos los que coinciden.
 const POCOS = () => matchMedia("(max-width:560px)").matches ? 4 : 6;
@@ -660,7 +668,8 @@ let verTodos = false;
 try { verTodos = sessionStorage.getItem("masiv-ver-todos") === "1"; } catch {}
 function renderGrid(){
   let list = CARS.filter(c => !fSel || (fSel === "auto" ? isAuto(c) : "t:" + typeOf(c) === fSel));
-  const cmp = { y: (a, b) => b.year - a.year, k: (a, b) => a.km - b.km }[sSel];
+  const sinPrecioAlFinal = f => (a, b) => !a.precio - !b.precio || (a.precio && b.precio ? f(a.precio.monto, b.precio.monto) : 0);
+  const cmp = { y: (a, b) => b.year - a.year, k: (a, b) => a.km - b.km, p: sinPrecioAlFinal((x, y) => x - y), P: sinPrecioAlFinal((x, y) => y - x) }[sSel];
   if (cmp) list = [...list].sort(cmp);
   list = [...list].sort((a, b) => reservado(a) - reservado(b)); // los reservados, al final
   const recortar = !fSel && !verTodos && list.length > POCOS() + 1; // si sobra uno solo, se muestra igual
@@ -679,6 +688,7 @@ function renderGrid(){
     </div>
     <div class="meta"><h3>${esc(c.brand)} ${esc(c.model)}</h3></div>
     <div class="sub num">${c.year} · ${km(c.km)} · ${esc(String(c.box || "").split(" ")[0])}</div>
+    ${c.precio ? `<div class="price num">${precioTxt(c)}</div>` : '<div class="price consultar">Consultar precio</div>'}
     <span class="go">Ver auto <span aria-hidden="true">→</span></span>
   </a>`).join("") : '<p class="empty">No hay autos con ese filtro ahora.</p>';
   watchReveal();
@@ -884,7 +894,7 @@ function renderVehicle(c){
         <h1 class="display">${esc(c.brand)} ${esc(c.model)}</h1>
         <div class="ver">${esc(c.ver)}</div>
       </div>
-      <div class="vprice"><a class="btn" data-wa="${esc(msgPrecio(c))}" href="#visitanos" target="_blank" rel="noopener">Consultar precio</a><small>Te respondemos por WhatsApp · Código ${c.codigo} · Financiable</small></div>
+      <div class="vprice">${c.precio ? `<div class="p num">${precioTxt(c)}</div>` : `<a class="btn" data-wa="${esc(msgPrecio(c))}" href="#visitanos" target="_blank" rel="noopener">Consultar precio</a>`}<small>${c.precio ? "" : "Te respondemos por WhatsApp · "}Código ${c.codigo} · Financiable</small></div>
     </div>
   </div>
   <div class="wrap">
@@ -930,6 +940,7 @@ function renderVehicle(c){
           <div class="ph"><img src="${coverOf(o)}" alt="${esc(o.brand+" "+o.model+" "+o.year)}" loading="lazy"></div>
           <div class="meta"><h3>${esc(o.brand)} ${esc(o.model)}</h3></div>
           <div class="sub num">${o.year} · ${km(o.km)} · ${esc(o.box.split(" ")[0])}</div>
+          ${o.precio ? `<div class="price num">${precioTxt(o)}</div>` : '<div class="price consultar">Consultar precio</div>'}
         </a>`).join("")}</div>
     </div>
   </section>`;

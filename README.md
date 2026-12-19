@@ -8,7 +8,7 @@ Sitio web de Masiv Motors (usados seleccionados, Av. La Plata 1365, CABA) con un
 | --- | --- |
 | `index.html` | La página pública. Es HTML estático: se puede abrir con doble clic. |
 | `data/config.js` | El WhatsApp de la web. Lo escribe el panel (Configuración). |
-| `data/cars.js` | Las publicaciones. **Es público**: lo escribe el panel y nunca lleva patente, precio ni datos de compradores. |
+| `data/cars.js` | Las publicaciones. **Es público**: lo escribe el panel y nunca lleva patente ni datos de compradores. El precio, solo el de los autos con "Mostrar el precio en la web" tildado. |
 | `data/equipamiento.js` | La lista de equipamiento que se tilda en cada publicación (seguridad, confort, multimedia, exterior). La usan la web, el panel y el servidor. Para sumar un ítem se agrega ahí con un id nuevo; no hay que cambiar los ids que ya se usan. |
 | `data/privado/` | **Datos privados** (ver abajo). No se sube al repo y el servidor no lo sirve nunca. |
 | `img/<auto>/` | Las fotos de cada publicación. |
@@ -64,7 +64,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 
 | Archivo | Contenido |
 | --- | --- |
-| `autos.json` | Patente, precio de referencia y entrega (fecha y vencimiento de la garantía) de cada auto. |
+| `autos.json` | Patente, precio (y si se muestra en la web) y entrega (fecha y vencimiento de la garantía) de cada auto. |
 | `permutas/` | Consultas de permuta de la web: datos y fotos del auto (las anteriores al cambio, también nombre y teléfono). |
 | `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
 | `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
@@ -89,11 +89,11 @@ Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Vendidos**, **Permutas**
 - **Transferencias de la semana**: señas con la transferencia acordada en los próximos 7 días (y las atrasadas), con el saldo.
 - **Garantías vigentes**: las que vencen en los próximos 15 días, marcadas.
 - **Permutas nuevas** sin responder.
-- **Para completar**: autos publicados sin patente, sin precio de referencia o con menos de 4 fotos, y vendidos sin documentos de entrega.
+- **Para completar**: autos publicados sin patente, sin precio, sin equipamiento o con menos de 4 fotos, y vendidos sin documentos de entrega.
 
 **Recordatorios por WhatsApp**: en las transferencias (Inicio y Señas) y en las garantías por vencer, un botón abre el chat del comprador con el mensaje ya escrito (por ejemplo, la fecha de transferencia y el saldo). Necesita el teléfono del comprador cargado en el recibo.
 
-**Compartir un auto**: cada auto tiene su link propio, `/auto/<auto>` (por ejemplo `/auto/ford-focus-2014`). Al pegarlo en WhatsApp o en redes muestra la foto, el modelo y "Consultá el precio por WhatsApp" (nunca el precio). En la web está el botón **Compartir** en la ficha de cada auto, y en el panel, **Copiar link** y **Compartir por WhatsApp**. La vista previa funciona cuando la web está publicada en internet: WhatsApp no puede leer una página que está en tu PC.
+**Compartir un auto**: cada auto tiene su link propio, `/auto/<auto>` (por ejemplo `/auto/ford-focus-2014`). Al pegarlo en WhatsApp o en redes muestra la foto, el modelo y el precio si se muestra en la web (si no, "Consultá el precio por WhatsApp"). En la web está el botón **Compartir** en la ficha de cada auto, y en el panel, **Copiar link** y **Compartir por WhatsApp**. La vista previa funciona cuando la web está publicada en internet: WhatsApp no puede leer una página que está en tu PC.
 
 ## Equipamiento y garantía en la web
 
@@ -102,7 +102,11 @@ Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Vendidos**, **Permutas**
 
 ## Precio y WhatsApp
 
-La web no muestra precios. Cada auto tiene un botón "Consultar precio" que abre WhatsApp con un mensaje que identifica el auto por su código, por ejemplo: "Hola, quiero consultar el precio del Volkswagen Suran 1.6 Comfortline 2011 (código 1)".
+Cada publicación tiene su precio en el panel, con la casilla **Mostrar el precio en la web** (tildada por defecto). Si está tildada, el precio se ve en la tarjeta del stock, en la ficha del auto y en la vista previa al compartir el link. Si se destilda o el precio está vacío, en su lugar aparece "Consultar precio", que abre WhatsApp con un mensaje que identifica el auto por su código, por ejemplo: "Hola, quiero consultar el precio del Volkswagen Suran 1.6 Comfortline 2011 (código 1)".
+
+El orden "Menor precio" / "Mayor precio" aparece solo si todos los precios publicados están en la misma moneda: pesos y dólares no se pueden comparar.
+
+Al abrir el servidor, `data/cars.js` se vuelve a escribir desde los datos guardados, así la web siempre refleja qué precios están tildados.
 
 El número de WhatsApp se cambia desde el panel, en **Configuración** (acepta el número escrito de cualquier forma: con o sin 0, 15, +54 o espacios). Se guarda en `data/config.js`, que es público y lo lee la página. Si ese archivo no carga, la página usa el número de respaldo que está al principio del script de `index.html`.
 

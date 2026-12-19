@@ -109,7 +109,9 @@ after(() => { for (const p of servidores) p.kill(); fs.rmSync(TMP, { recursive: 
 test("migración: los precios salen de data/cars.js y pasan a data/privado/autos.json", () => {
   const cars = leerCars();
   const texto = fs.readFileSync(path.join(DATOS, "cars.js"), "utf8");
-  assert.ok(!/price|precio|5\.000\.000|12\.900|22\.200\.000/.test(texto.slice(texto.indexOf("["))), "quedó un precio en el archivo público");
+  assert.ok(!/"price"/.test(texto), "quedó el campo viejo price en el archivo público");
+  // Los precios pasan a privado; a la web vuelven solo si está tildado "Mostrar el precio en la web" (tildado por defecto).
+  assert.deepEqual(cars.find(c => c.slug === GOL).precio, { moneda: "$", monto: 5000000 });
   assert.deepEqual(cars.map(c => c.codigo), [1, 2, 3]);
   assert.ok(cars.every(c => c.estado === "disponible"));
   assert.deepEqual(priv("autos.json")[GOL].precio, { moneda: "$", monto: 5000000 });
@@ -475,14 +477,14 @@ test("inicio: transferencias de la semana, garantías por vencer y lo que falta 
   assert.ok(ini.garantiasPorVencer >= 1);
   assert.deepEqual(ini.garantias.map(x => x.hasta), [...ini.garantias.map(x => x.hasta)].sort(), "la que vence primero, arriba");
   const inc = ini.incompletos.find(c => c.slug === a.slug);
-  assert.ok(inc.falta.includes("precio de referencia") && inc.falta.some(f => f.startsWith("fotos")));
+  assert.ok(inc.falta.includes("precio") && inc.falta.some(f => f.startsWith("fotos")));
   assert.ok(!ini.incompletos.some(c => c.slug === b.slug), "un auto vendido ya no está en publicaciones");
   for (const k of ["publicados", "reservados", "pausados", "vendidosMes"]) assert.equal(typeof ini.numeros[k], "number");
   assert.ok(ini.numeros.vendidosMes >= 1);
   assert.equal((await cliente(srv.base)("GET", "/api/inicio")).status, 401, "sin sesión no se ve");
 });
 
-test("link propio de cada auto: vista previa con foto y nombre, sin precio", async () => {
+test("link propio de cada auto: vista previa con foto y nombre, y el precio solo si se publica", async () => {
   const r = await api("POST", "/api/cars", { brand: "Peugeot", model: "208", ver: "1.6 Allure", year: 2019, km: 50000, fuel: "Nafta", box: "Manual", color: "", body: "",
     hl: [], photos: [{ data: JPG }], cover: { index: 0 }, dominio: "", precio_moneda: "$", precio_monto: "9876543" });
   assert.equal(r.status, 201, r.text);
@@ -493,10 +495,16 @@ test("link propio de cada auto: vista previa con foto y nombre, sin precio", asy
   const meta = html.slice(0, html.indexOf("<style>"));
   assert.match(meta, /<base href="\/">/, "las fotos y los datos se piden desde la raíz");
   assert.match(meta, /<meta property="og:title" content="Peugeot 208 1\.6 Allure 2019">/);
-  assert.match(meta, /<meta property="og:description" content="2019 · 50\.000 km · Manual · Consultá el precio por WhatsApp">/);
+  assert.match(meta, /<meta property="og:description" content="2019 · 50\.000 km · Manual · \$ 9\.876\.543">/);
   assert.ok(meta.includes(`<meta property="og:image" content="${srv.base.replace("127.0.0.1", "127.0.0.1")}/img/${car.slug}/${car.cover}">`), "la foto con dirección completa");
   assert.ok(meta.includes(`<meta property="og:url" content="${srv.base}/auto/${car.slug}">`));
-  assert.ok(!/9[.]?876[.]?543/.test(html), "nunca lleva el precio");
+  // Con "Mostrar el precio en la web" destildado, la vista previa invita a consultarlo y no lo muestra.
+  const sinPub = await api("PUT", "/api/cars/" + car.slug, { ...car, precio_moneda: "$", precio_monto: "9876543", publicar_precio: false });
+  assert.equal(sinPub.status, 200, sinPub.text); assert.equal(sinPub.json.publicarPrecio, false);
+  const oculto = (await pagina("/auto/" + car.slug)).html;
+  assert.match(oculto, /og:description" content="2019 · 50\.000 km · Manual · Consultá el precio por WhatsApp"/);
+  assert.ok(!/9[.]?876[.]?543/.test(oculto), "no lleva el precio");
+  assert.ok(!(await (await fetch(srv.base + "/data/cars.js")).text()).includes("9876543"), "ni en data/cars.js");
   assert.ok(html.includes('<script src="data/cars.js"></script>'), "es la misma página de siempre");
   // Un auto que no existe, o pausado: la página normal, sin vista previa del auto.
   const nada = await pagina("/auto/no-existe-2020");
@@ -633,10 +641,17 @@ test("usuarios: siempre queda alguien que pueda administrar usuarios", async () 
   assert.equal((await api("GET", "/api/usuarios")).status, 200, "sigue siendo administrador");
 });
 
-test("la web pública no expone patentes, precios, compradores ni autos vendidos", async () => {
+test("la web pública no expone patentes, compradores, autos vendidos ni precios que no se publican", async () => {
   const vendidos = priv("vendidos.json").map(v => v.slug);
   assert.ok(vendidos.length > 0);
-  const secretos = ["AB123CD", "AC456BD", "AE456FG", "AA111BB", "5.000.000", "5000000", "12.900", "12900", "22.200.000", "22200000", "30123456", "30.123.456",
+  // Un auto con "Mostrar el precio en la web" destildado, y los autos vendidos: sus precios no aparecen en la web.
+  const activo = (await api("GET", "/api/cars")).json.find(c => c.precio && c.precio.monto > 100000);
+  assert.ok(activo, "hay un auto activo con precio");
+  const r0 = await api("PUT", "/api/cars/" + activo.slug, { ...activo, precio_moneda: activo.precio.moneda, precio_monto: String(activo.precio.monto), publicar_precio: false });
+  assert.equal(r0.status, 200, r0.text);
+  const precios = [activo.slug, ...vendidos].map(s => (priv("autos.json")[s] || {}).precio).filter(p => p && p.monto > 100000);
+  const ocultos = precios.flatMap(p => [String(p.monto), p.monto.toLocaleString("es-AR")]);
+  const secretos = ["AB123CD", "AC456BD", "AE456FG", "AA111BB", ...ocultos, "30123456", "30.123.456",
     "28999888", "Lucía", "Pedro", "Siempre Viva", "San Juan", ...vendidos];
   for (const ruta of ["/", "/index.html", "/admin", "/admin.html", "/data/cars.js"]) {
     const r = await fetch(srv.base + ruta);
@@ -645,7 +660,7 @@ test("la web pública no expone patentes, precios, compradores ni autos vendidos
     for (const s of secretos) assert.ok(!t.includes(s), `${ruta} contiene "${s}"`);
   }
   const publico = await (await fetch(srv.base + "/data/cars.js")).text();
-  for (const campo of ['"price"', '"precio"', '"dominio"', '"comprador"', '"entrega"', '"vendido"']) assert.ok(!publico.includes(campo), `cars.js tiene ${campo}`);
+  for (const campo of ['"price"', '"publicarPrecio"', '"dominio"', '"comprador"', '"entrega"', '"vendido"']) assert.ok(!publico.includes(campo), `cars.js tiene ${campo}`);
   for (const ruta of ["/data/privado/usuarios.json", "/data/privado/autos.json", "/data/privado/vendidos.json", "/data/privado/compradores.json", "/data/privado/", "/data/privado/documentos/entrega/0001-00000001.html",
     "/img/../data/privado/vendidos.json", "/img/..%2Fdata%2Fprivado%2Fautos.json", "/img/%2e%2e/data/privado/autos.json", "/data/papelera/", "/server.js", "/plantillas/garantia.html", "/lib/tipos/entrega.js"]) {
     assert.equal((await crudo(srv.puerto, ruta)).status, 404, ruta);

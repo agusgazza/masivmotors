@@ -3,7 +3,7 @@
 // que escribe data/cars.js, guarda las fotos en img/ y genera los documentos (recibos de seña).
 //
 // Datos públicos y privados:
-//   data/cars.js    PÚBLICO. Lo que se ve en la web. Nunca lleva patente, precio ni datos de compradores.
+//   data/cars.js    PÚBLICO. Lo que se ve en la web. Nunca lleva patente ni datos de compradores; el precio, solo si está tildado "Mostrar en la web".
 //   data/privado/   PRIVADO. Patentes, precios de referencia, compradores, documentos, datos de la empresa.
 //                   Está en .gitignore y este servidor no lo sirve nunca: solo se lee a través del panel, con login.
 const http = require("http");
@@ -49,7 +49,7 @@ function leerConfig() {
 function escribirConfig(c) {
   escribirAtomico(CONFIG_FILE, "// Configuración de la web. La escribe el panel admin (pestaña WhatsApp); no hace falta editarla a mano.\n// Es pública: solo lleva lo que se puede ver en la página.\nwindow.MASIV_CONFIG = " + JSON.stringify(c) + ";\n");
 }
-const DATA_HEADER = "// Publicaciones de Masiv Motors. Este archivo lo escribe el panel admin; no hace falta editarlo a mano.\n// Es público: nunca pongas acá patentes, precios ni datos de compradores (van en data/privado/).\n";
+const DATA_HEADER = "// Publicaciones de Masiv Motors. Este archivo lo escribe el panel admin; no hace falta editarlo a mano.\n// Es público: nunca pongas acá patentes ni datos de compradores (van en data/privado/). El precio lo copia el panel solo si está tildado «Mostrar en la web».\n";
 const MAX_BODY = 150 * 1024 * 1024;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const PHOTO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/i;
@@ -77,14 +77,20 @@ function readCars() {
   if (a < 0 || b < a) return [];
   return JSON.parse(text.slice(a, b + 1));
 }
-// Solo estos campos llegan a data/cars.js, en este orden. Cualquier otro (precio, patente...) se descarta.
+// Solo estos campos llegan a data/cars.js, en este orden. Cualquier otro (patente...) se descarta; el precio se agrega aparte, en writeCars.
 const publico = c => ({
   slug: c.slug, codigo: c.codigo, brand: c.brand, model: c.model, ver: c.ver, year: c.year, km: c.km,
   fuel: c.fuel, box: c.box, color: c.color, body: c.body, hl: c.hl, eq: c.eq || [], estado: c.estado || "disponible",
   hidden: !!c.hidden, photos: c.photos, cover: c.cover,
 });
+// El precio vive en data/privado/autos.json y solo se copia a la web si está tildado "Mostrar en la web".
+const precioPublico = p => p && p.precio && p.publicarPrecio !== false ? p.precio : null;
 function writeCars(cars) {
-  const body = DATA_HEADER + "window.MASIV_CARS = [\n" + cars.map(c => "  " + JSON.stringify(publico(c))).join(",\n") + "\n];\n";
+  const priv = leerPrivados();
+  const body = DATA_HEADER + "window.MASIV_CARS = [\n" + cars.map(c => {
+    const precio = precioPublico(priv[c.slug]);
+    return "  " + JSON.stringify(precio ? { ...publico(c), precio } : publico(c));
+  }).join(",\n") + "\n];\n";
   escribirAtomico(DATA_FILE, body);
 }
 
@@ -109,7 +115,7 @@ function leerPrecio(d) {
 function conPrivados(c, priv, vendido = false) {
   const p = priv[c.slug] || {};
   const garantia = p.entrega ? { hasta: p.entrega.garantiaHasta, vigente: ahoraArgentina().iso <= p.entrega.garantiaHasta } : null;
-  return { ...c, dominio: p.dominio || "", precio: p.precio || null, entrega: p.entrega || null, garantia, vendido };
+  return { ...c, dominio: p.dominio || "", precio: p.precio || null, publicarPrecio: p.publicarPrecio !== false, entrega: p.entrega || null, garantia, vendido };
 }
 
 // Seña vigente de cada auto: {slug: {numero, fecha}}.
@@ -159,7 +165,7 @@ function resumenDelDia() {
   const incompletos = cars.filter(c => !c.hidden).map(c => {
     const p = priv[c.slug] || {}, falta = [];
     if (!p.dominio) falta.push("patente");
-    if (!p.precio) falta.push("precio de referencia");
+    if (!p.precio) falta.push("precio");
     if ((c.photos || []).length < 4) falta.push(`fotos (tiene ${(c.photos || []).length})`);
     if (!(c.eq || []).length) falta.push("equipamiento");
     return falta.length ? { slug: c.slug, codigo: c.codigo, auto: descripcion(c), falta } : null;
@@ -371,7 +377,7 @@ function readJson(req, max = MAX_BODY) {
     req.on("error", reject);
   });
 }
-// La página pública con los datos del auto para la vista previa al compartir (Open Graph). Nunca lleva el precio.
+// La página pública con los datos del auto para la vista previa al compartir (Open Graph). Lleva el precio solo si se publica en la web.
 function sendPaginaAuto(req, res, slug) {
   let html;
   try { html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"); }
@@ -385,7 +391,7 @@ function sendPaginaAuto(req, res, slug) {
     const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "https" : "http";
     const origen = `${proto}://${host}`;
     const nombre = [car.brand, car.model, car.ver, car.year].filter(Boolean).join(" ").replace(/\s+/g, " ");
-    const detalle = [car.estado === "senado" ? "Reservado" : "", String(car.year), `${miles(car.km)} km`, String(car.box || "").split(" ")[0], "Consultá el precio por WhatsApp"].filter(Boolean).join(" · ");
+    const detalle = [car.estado === "senado" ? "Reservado" : "", String(car.year), `${miles(car.km)} km`, String(car.box || "").split(" ")[0], car.precio ? `${car.precio.moneda} ${miles(car.precio.monto)}` : "Consultá el precio por WhatsApp"].filter(Boolean).join(" · ");
     const foto = car.cover || (car.photos || [])[0];
     const props = [["og:type", "website"], ["og:site_name", "Masiv Motors"], ["og:title", nombre], ["og:description", detalle], ["og:url", `${origen}/auto/${car.slug}`]];
     if (foto) props.push(["og:image", `${origen}/img/${car.slug}/${foto}`]);
@@ -556,7 +562,7 @@ async function api(req, res, route, url) {
     while (cars.some(c => c.slug === slug) || fs.existsSync(path.join(IMG_DIR, slug))) slug = base + "-" + i++;
     const car = { slug, codigo: siguienteCodigo(cars), ...fields, ...savePhotos(slug, body.photos, body.cover, null) };
     cars.unshift(car);
-    priv[slug] = { dominio, precio };
+    priv[slug] = { dominio, precio, publicarPrecio: body.publicar_precio !== false };
     escribirPrivados(priv);
     writeCars(cars);
     return send(res, 201, conPrivados(car, priv));
@@ -592,7 +598,7 @@ async function api(req, res, route, url) {
       else if (dominio && !DOMINIO.test(dominio)) throw httpError(400, `La patente "${dominio}" no es válida: tiene que ser AAA000 o AA000AA.`);
       const anterior = vendido ? vendidos[iv] : cars[idx];
       const car = { slug: m[1], codigo: anterior.codigo, ...fields, ...savePhotos(m[1], body.photos, body.cover, anterior) };
-      priv[m[1]] = { ...priv[m[1]], dominio, precio };
+      priv[m[1]] = { ...priv[m[1]], dominio, precio, publicarPrecio: body.publicar_precio !== false };
       escribirPrivados(priv);
       // Un auto vendido se puede corregir, pero sigue vendido y fuera de la web. Su estado no se cambia a mano.
       if (vendido) { vendidos[iv] = { ...publico(car), estado: "vendido", vendidoEl: anterior.vendidoEl }; escribirVendidos(vendidos); }
@@ -720,6 +726,9 @@ const server = http.createServer((req, res) => {
 });
 
 migrar();
+// Al arrancar, data/cars.js se vuelve a escribir desde los datos guardados: así la web refleja los precios
+// tildados "Mostrar en la web" (y cualquier cambio de formato) sin tener que editar cada publicación.
+{ const cars = readCars(); if (cars.length) writeCars(cars); } // si el archivo no se pudo leer, no se pisa
 
 server.on("error", e => {
   if (e.code === "EADDRINUSE") console.error(`El puerto ${PORT} ya está en uso. Puede que el panel ya esté abierto: probá entrar a http://localhost:${PORT}/admin`);
