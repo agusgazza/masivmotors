@@ -42,11 +42,11 @@ test("reglas: apto solo con situación 1 o 2 en todas las deudas", () => {
   }
 });
 
-test("reglas: sin deudas informadas no es apto (no está bancarizado)", () => {
+test("reglas: sin deudas informadas queda como sin historial (no se descarta: el BCRA no informa sueldos)", () => {
   for (const d of [null, { periodos: [] }, { periodos: [{ periodo: "202611", entidades: [] }] }]) {
     const r = evaluar(d);
-    assert.equal(r.resultado, "no-apto");
-    assert.match(r.motivos[0], /no está bancarizado/);
+    assert.equal(r.resultado, "sin-historial");
+    assert.match(r.motivos[0], /no tiene deudas/);
   }
 });
 

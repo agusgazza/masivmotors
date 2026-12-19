@@ -177,9 +177,10 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .cr form label{flex:1 1 220px;margin:0}
 .cr-res{margin-top:14px;display:grid;gap:12px}
 .cr-persona{border-left:6px solid var(--line);padding:4px 0 4px 14px;display:grid;gap:6px}
-.cr-persona.apto{border-color:#2f8f4e}.cr-persona.no-apto{border-color:#c0392b}
+.cr-persona.apto{border-color:#2f8f4e}.cr-persona.no-apto{border-color:#c0392b}.cr-persona.sin-historial{border-color:#c98a12}
 .cr-veredicto{font-family:var(--display);font-stretch:115%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:1.5rem;line-height:1}
-.apto .cr-veredicto{color:#4cc274}.no-apto .cr-veredicto{color:#ff6b5b}
+.apto .cr-veredicto{color:#4cc274}.no-apto .cr-veredicto{color:#ff6b5b}.sin-historial .cr-veredicto{color:#ffb020}
+.cr-guia{margin:0;font-size:.9rem;padding:10px 12px;border:1px solid #4a3a14;background:#16130b}
 .cr-persona p,.cr-persona ul{margin:0;font-size:.9rem}
 .cr-persona ul{padding-left:18px}
 .cr-avisos{color:#e0b456}
@@ -280,7 +281,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <!-- Consulta crediticia (BCRA): no se guarda nada -->
     <section class="cr" data-permiso="credito">
       <h2 style="margin:0 0 4px;font-size:.92rem">Consultar crédito</h2>
-      <p class="hint" style="margin:0 0 12px">Busca en la Central de Deudores del BCRA. Apto: bancarizado y con situación 1 o 2 en todas sus deudas. No se guarda nada.</p>
+      <p class="hint" style="margin:0 0 12px">Busca en la Central de Deudores del BCRA. Apto: situación 1 o 2 en todas sus deudas. No apto: situación 3 o peor. Sin historial: no tiene deudas, hay que ver si cobra en blanco. No se guarda nada.</p>
       <form id="cr-form" novalidate autocomplete="off">
         <label><b>DNI o CUIL del cliente</b><input id="cr-doc" inputmode="numeric" maxlength="13" placeholder="Ej.: 12.345.678"></label>
         <button class="btn" id="cr-btn">Consultar</button>
@@ -1319,19 +1320,21 @@ const PERMISOS_IDS = ["publicaciones", "eliminar", "documentos", "credito", "anu
 // ── consulta crediticia (BCRA) ──
 const fmtCuil = c => `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}`;
 const fmtPesosCr = n => "$ " + Math.round(n).toLocaleString("es-AR");
+const VEREDICTO = { "apto": "Apto", "no-apto": "No apto", "sin-historial": "Sin historial" };
 function pintarCredito(r){
   const lista = arr => arr && arr.length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   const bloques = r.personas.length ? r.personas.map(p => `
     <div class="cr-persona ${p.resultado}">
-      <div class="cr-veredicto">${p.resultado === "apto" ? "Apto" : "No apto"}</div>
+      <div class="cr-veredicto">${VEREDICTO[p.resultado] || esc(p.resultado)}</div>
       <p><b>${esc(p.nombre || "Sin nombre")}</b> · CUIL ${fmtCuil(p.cuil)}${p.periodo ? ` · datos a ${esc(p.periodo)}` : ""}</p>
       ${lista(p.motivos)}
       ${p.avisos.length ? `<div class="cr-avisos"><b style="font-size:.8rem">Para tener en cuenta</b>${lista(p.avisos)}</div>` : ""}
       ${p.entidades.length ? `<table class="cr-tabla"><tr><th>Entidad</th><th>Situación</th><th>Deuda</th></tr>${p.entidades.map(e => `<tr><td>${esc(e.entidad)}</td><td class="${e.situacion > 2 ? "mal" : ""}">${e.situacion} · ${esc(e.situacionNombre)}${e.diasAtraso ? ` (${e.diasAtraso} días)` : ""}</td><td>${fmtPesosCr(e.monto)}</td></tr>`).join("")}<tr><th>Total</th><td></td><td><b>${fmtPesosCr(p.deudaTotal)}</b></td></tr></table>` : ""}
     </div>`).join("")
-    : `<div class="cr-persona no-apto"><div class="cr-veredicto">No apto</div>${lista(r.motivos)}${r.avisos ? `<div class="cr-avisos">${lista(r.avisos)}</div>` : ""}</div>`;
+    : `<div class="cr-persona ${r.resultado}"><div class="cr-veredicto">${VEREDICTO[r.resultado] || esc(r.resultado)}</div>${lista(r.motivos)}${r.avisos && r.avisos.length ? `<div class="cr-avisos">${lista(r.avisos)}</div>` : ""}</div>`;
   const varias = r.personas.length > 1 ? `<p class="hint" style="margin:0">Hay dos personas con ese número de documento: fijate cuál es por el nombre.</p>` : "";
-  $("#cr-res").innerHTML = varias + bloques + `<p class="hint" style="margin:0">Es una precalificación con los datos del BCRA; la aprobación final es del banco.</p>`;
+  const guia = r.guia ? `<p class="cr-guia"><b>¿Qué hago?</b> ${esc(r.guia)}</p>` : "";
+  $("#cr-res").innerHTML = varias + bloques + guia + `<p class="hint" style="margin:0">Es una precalificación con los datos del BCRA; la aprobación final es del banco.</p>`;
 }
 $("#cr-form").addEventListener("submit", async e => {
   e.preventDefault(); $("#cr-err").textContent = ""; $("#cr-res").innerHTML = "";

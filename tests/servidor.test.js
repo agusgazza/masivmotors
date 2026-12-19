@@ -31,13 +31,17 @@ const htmlViejo = completar(fs.readFileSync(path.join(RAIZ, "docs", "recibo-sena
 
 // BCRA simulado: nunca se consulta el BCRA real ni a personas reales.
 // 31222333 → 20312223334: situación 1 y 2 (apto). 25111222 → 27251112229: situación 3 (no apto).
-// 40111222: no figura (no bancarizado). 99999999: el BCRA falla.
+// 40111222: no figura (sin historial). 35666777 → 20356667779: sin deudas hoy, con historial (situación 3 hace meses).
+// 99999999: el BCRA falla.
 const BCRA = {
   "20312223334": { deudas: { identificacion: 20312223334, denominacion: "PRUEBA JUAN", periodos: [{ periodo: "202611", entidades: [
     { entidad: "BANCO DE PRUEBA", situacion: 1, monto: 350, diasAtrasoPago: 0 }, { entidad: "TARJETA DE PRUEBA", situacion: 2, monto: 90, diasAtrasoPago: 0 }] }] },
     historicas: { periodos: [{ periodo: "202611", entidades: [{ entidad: "BANCO DE PRUEBA", situacion: 1, monto: 350 }] }] } },
   "27251112229": { deudas: { identificacion: 27251112229, denominacion: "PRUEBA MARIA", periodos: [{ periodo: "202611", entidades: [
     { entidad: "FINANCIERA DE PRUEBA", situacion: 3, monto: 1200, diasAtrasoPago: 75 }] }] } },
+  "20356667779": { historicas: { identificacion: 20356667779, denominacion: "PRUEBA PEDRO", periodos: [
+    { periodo: "202609", entidades: [{ entidad: "TARJETA DE PRUEBA", situacion: 1, monto: 20 }] },
+    { periodo: "202605", entidades: [{ entidad: "TARJETA DE PRUEBA", situacion: 3, monto: 40 }] }] } },
 };
 const pedidosBcra = [];
 let bcraBase = "";
@@ -604,11 +608,19 @@ test("crédito: apto con situación 1 o 2, no apto con 3 o sin deudas; no se gua
   assert.equal(r.json.resultado, "no-apto");
   assert.match(r.json.personas[0].motivos[0], /Situación 3 \(riesgo medio\) en FINANCIERA DE PRUEBA, 75 días de atraso/);
 
-  // No apto: no figura en ningún banco (no bancarizado). Con CUIL busca solo ese.
+  // Sin historial: no figura en ningún lado. No se descarta: el BCRA no informa sueldos ni cuentas.
   r = await api("POST", "/api/credito", { documento: "40111222" });
-  assert.equal(r.json.resultado, "no-apto");
+  assert.equal(r.json.resultado, "sin-historial");
   assert.equal(r.json.personas.length, 0);
-  assert.match(r.json.motivos[0], /no está bancarizado/);
+  assert.match(r.json.motivos[0], /ni hoy ni en los últimos 24 meses/);
+  assert.match(r.json.guia, /recibo de sueldo/);
+  // Sin deudas hoy pero con historial: muestra el nombre y avisa la situación mala de hace meses.
+  r = await api("POST", "/api/credito", { documento: "35666777" });
+  assert.equal(r.json.resultado, "sin-historial");
+  assert.equal(r.json.personas[0].nombre, "PRUEBA PEDRO");
+  assert.match(r.json.personas[0].motivos[0], /ya las canceló/);
+  assert.ok(r.json.personas[0].avisos.some(a => /situación 3 en TARJETA DE PRUEBA/.test(a)), r.text);
+  // Con CUIL busca solo ese.
   r = await api("POST", "/api/credito", { documento: "20-31222333-4" });
   assert.deepEqual(r.json.consultados, ["20312223334"]);
 

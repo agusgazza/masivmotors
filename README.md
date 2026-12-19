@@ -33,8 +33,9 @@ Cada persona entra con su propio usuario y clave. La primera vez que arranca el 
 
 En **Inicio → Consultar crédito** se escribe el DNI o el CUIL del cliente y el panel consulta la [Central de Deudores del BCRA](https://www.bcra.gob.ar/archivos/Catalogo/Content/files/pdf/central-deudores-v1.pdf) (API pública, gratis y sin clave). Con el DNI se buscan los dos CUIL posibles (20 y 27, o 23). Las reglas están en `lib/credito.js`:
 
-- **Apto:** figura en la Central de Deudores (está bancarizado) y tiene situación 1 o 2 en todas sus deudas.
-- **No apto:** situación 3, 4 o 5 en alguna entidad, o no figura en la Central de Deudores (sin deudas no hay historial ni scoring).
+- **Apto:** tiene deudas informadas y en todas tiene situación 1 o 2.
+- **No apto:** situación 3, 4 o 5 en alguna entidad.
+- **Sin historial:** hoy no tiene deudas (si las tuvo en los últimos 24 meses, lo dice). La Central de Deudores solo informa deudas: no dice si la persona cobra sueldo en blanco ni si tiene cuenta, así que no alcanza para descartarla. El panel sugiere pedir el último recibo de sueldo y consultar en el banco donde cobra.
 - **Para tener en cuenta** (no cambia el resultado): situación 3 o peor en los últimos 12 meses, cheques rechazados sin pagar, refinanciaciones y juicios.
 
 No se guarda nada: ni el documento ni el resultado. Los datos del BCRA son mensuales y la aprobación final es del banco.
