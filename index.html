@@ -86,7 +86,17 @@ section.block{padding-block:clamp(56px,8vw,112px)}
 /* stock */
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,2.6vw,36px) clamp(16px,2vw,28px)}
 @media (max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.grid{grid-template-columns:1fr}}
+/* celular: dos columnas, con textos y etiquetas más chicos para que entren */
+@media (max-width:560px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+  .car h3{font-size:.86rem}
+  .car .meta{padding-top:9px}
+  .car .sub{font-size:.78rem}
+  .badges{top:8px;left:8px;gap:4px;flex-wrap:wrap;right:8px}
+  .badge,.count{font-size:.66rem;padding:.3em .6em}
+  .badge.num{display:none} /* los km ya están debajo de la foto */
+  .count{right:8px;bottom:8px}
+}
 .car{display:flex;flex-direction:column;text-decoration:none;min-width:0}
 .car .ph{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--panel)}
 .car .ph img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;transition:transform .5s cubic-bezier(.2,.7,.1,1)}
