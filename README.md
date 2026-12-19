@@ -9,6 +9,7 @@ Sitio web de Masiv Motors (usados seleccionados, Av. La Plata 1365, CABA) con un
 | `index.html` | La página pública. Es HTML estático: se puede abrir con doble clic. |
 | `data/config.js` | El WhatsApp de la web. Lo escribe el panel (Configuración). |
 | `data/cars.js` | Las publicaciones. **Es público**: lo escribe el panel y nunca lleva patente, precio ni datos de compradores. |
+| `data/equipamiento.js` | La lista de equipamiento que se tilda en cada publicación (seguridad, confort, multimedia, exterior). La usan la web, el panel y el servidor. Para sumar un ítem se agrega ahí con un id nuevo; no hay que cambiar los ids que ya se usan. |
 | `data/privado/` | **Datos privados** (ver abajo). No se sube al repo y el servidor no lo sirve nunca. |
 | `img/<auto>/` | Las fotos de cada publicación. |
 | `admin.html` | El panel admin. |
@@ -93,6 +94,11 @@ Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Vendidos**, **Permutas**
 **Recordatorios por WhatsApp**: en las transferencias (Inicio y Señas) y en las garantías por vencer, un botón abre el chat del comprador con el mensaje ya escrito (por ejemplo, la fecha de transferencia y el saldo). Necesita el teléfono del comprador cargado en el recibo.
 
 **Compartir un auto**: cada auto tiene su link propio, `/auto/<auto>` (por ejemplo `/auto/ford-focus-2014`). Al pegarlo en WhatsApp o en redes muestra la foto, el modelo y "Consultá el precio por WhatsApp" (nunca el precio). En la web está el botón **Compartir** en la ficha de cada auto, y en el panel, **Copiar link** y **Compartir por WhatsApp**. La vista previa funciona cuando la web está publicada en internet: WhatsApp no puede leer una página que está en tu PC.
+
+## Equipamiento y garantía en la web
+
+- **Equipamiento:** en la ficha de cada publicación hay casillas agrupadas (Seguridad, Confort, Multimedia, Exterior). En la web se muestra solo lo tildado, en la ficha del auto. Mientras no tenga nada tildado, el auto figura en **Inicio → Para completar**.
+- **Garantía:** cada tarjeta del stock muestra "Garantía 90 días" y la ficha explica que cubre motor y caja desde la entrega. Los 90 días están en `GARANTIA_DIAS`, al principio del script de `index.html`; si cambia el plazo, hay que cambiarlo ahí, en `DIAS_GARANTIA` de `lib/tipos/entrega.js` y en el texto de `plantillas/garantia.html`.
 
 ## Precio y WhatsApp
 

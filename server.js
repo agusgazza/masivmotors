@@ -19,6 +19,8 @@ const { crearPermutas } = require("./lib/permutas");
 const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
 const { crearCredito } = require("./lib/credito");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
+const EQUIPAMIENTO = require("./data/equipamiento");
+const EQ_IDS = EQUIPAMIENTO.flatMap(g => g.items.map(i => i.id));
 
 // ── Acceso al panel ──────────────────────────────────────────────────────────
 // Cada persona entra con su usuario (ver lib/usuarios.js). Estos dos valores solo se usan para crear el
@@ -78,7 +80,7 @@ function readCars() {
 // Solo estos campos llegan a data/cars.js, en este orden. Cualquier otro (precio, patente...) se descarta.
 const publico = c => ({
   slug: c.slug, codigo: c.codigo, brand: c.brand, model: c.model, ver: c.ver, year: c.year, km: c.km,
-  fuel: c.fuel, box: c.box, color: c.color, body: c.body, hl: c.hl, estado: c.estado || "disponible",
+  fuel: c.fuel, box: c.box, color: c.color, body: c.body, hl: c.hl, eq: c.eq || [], estado: c.estado || "disponible",
   hidden: !!c.hidden, photos: c.photos, cover: c.cover,
 });
 function writeCars(cars) {
@@ -159,6 +161,7 @@ function resumenDelDia() {
     if (!p.dominio) falta.push("patente");
     if (!p.precio) falta.push("precio de referencia");
     if ((c.photos || []).length < 4) falta.push(`fotos (tiene ${(c.photos || []).length})`);
+    if (!(c.eq || []).length) falta.push("equipamiento");
     return falta.length ? { slug: c.slug, codigo: c.codigo, auto: descripcion(c), falta } : null;
   }).filter(Boolean);
   const sinEntrega = vendidos.filter(v => !(priv[v.slug] || {}).entrega)
@@ -280,6 +283,8 @@ function cleanFields(d) {
     year: int(d.year, 1900, 2100), km: int(d.km, 0, 9999999),
     fuel: text(d.fuel, 30), box: text(d.box, 40), color: text(d.color, 30), body: text(d.body, 50),
     hl: (Array.isArray(d.hl) ? d.hl : []).map(h => text(h, 140)).filter(Boolean).slice(0, 20),
+    // equipamiento: solo ids conocidos, sin repetir, en el orden de data/equipamiento.js
+    eq: EQ_IDS.filter(id => Array.isArray(d.eq) && d.eq.includes(id)),
     estado: ESTADOS.includes(d.estado) ? d.estado : "disponible",
     hidden: !!d.hidden,
   };
@@ -704,6 +709,7 @@ const server = http.createServer((req, res) => {
   if (ma) return sendPaginaAuto(req, res, ma[1]);
   if (route === "/admin" || route === "/admin.html") return serveFile(res, path.join(ROOT, "admin.html"));
   if (route === "/data/cars.js") return serveFile(res, DATA_FILE);
+  if (route === "/data/equipamiento.js") return serveFile(res, path.join(ROOT, "data", "equipamiento.js"));
   if (route === "/data/config.js") { if (!fs.existsSync(CONFIG_FILE)) escribirConfig(leerConfig()); return serveFile(res, CONFIG_FILE); }
   if (route.startsWith("/img/")) {
     const file = path.normalize(path.join(IMG_DIR, route.slice(5)));

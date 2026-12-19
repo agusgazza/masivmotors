@@ -222,6 +222,19 @@ test("estado: con seña vigente no vuelve a disponible a mano; pausar y volver a
   assert.equal((await api("POST", "/api/cars/no-existe/visible", { visible: true })).status, 404);
 });
 
+test("equipamiento: solo ids conocidos, sin repetir y en orden; se publica y se sirve la lista", async () => {
+  const c = await nuevoAuto("equipado");
+  const sin = (await api("GET", "/api/inicio")).json.incompletos.find(x => x.slug === c.slug);
+  assert.ok(sin && sin.falta.includes("equipamiento"), "sin equipamiento figura en Para completar");
+  const r = await api("PUT", "/api/cars/" + c.slug, { ...c, eq: ["bluetooth", "abs", "abs", "inventado", 5], photos: [], cover: "" });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(leerCars().find(x => x.slug === c.slug).eq, ["abs", "bluetooth"]);
+  const con = (await api("GET", "/api/inicio")).json.incompletos.find(x => x.slug === c.slug);
+  assert.ok(!con || !con.falta.includes("equipamiento"));
+  const lista = await crudo(srv.puerto, "/data/equipamiento.js");
+  assert.equal(lista.status, 200); assert.match(lista.text, /MASIV_EQUIPAMIENTO/);
+});
+
 // ── Recibo de venta ──────────────────────────────────────────────────────────
 test("recibo de venta: con seña vigente precompleta comprador y moneda, y muestra el saldo", async () => {
   const p = (await api("GET", "/api/documentos/recibo-venta/prellenado?auto=" + GOL)).json;

@@ -58,6 +58,12 @@ ul.err{padding-left:1.2em}
 .checks{display:flex;gap:24px;flex-wrap:wrap}
 .checks label,label.check{display:flex;gap:8px;align-items:center}
 .checks input,label.check input{width:auto}
+/* equipamiento de la publicación: casillas por grupo */
+.eq-grupos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+@media (max-width:700px){.eq-grupos{grid-template-columns:1fr}}
+.eq-grupo p{margin:0 0 8px;font-weight:700;font-size:.68rem;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.eq-grupo label{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:.92rem}
+.eq-grupo input{width:auto}
 .privado{border:1px dashed #4a3a14;background:#16130b;padding:16px}
 .privado-tit{margin:0 0 12px;font-size:.8rem;color:var(--amber);letter-spacing:.04em}
 .drop{border:2px dashed var(--line);padding:26px;text-align:center;color:var(--mute);cursor:pointer;background:var(--panel)}
@@ -305,6 +311,10 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
         <label><b>Color</b><input id="f-color" maxlength="30"></label>
         <label><b>Carrocería</b><input id="f-body" list="bodies" placeholder="Ej. SUV · 7 asientos"></label>
         <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
+        <fieldset class="full"><legend>Equipamiento</legend>
+          <p class="hint" style="margin:0">Tildá lo que tiene el auto. En la web se muestra solo lo tildado, en la ficha del auto.</p>
+          <div class="eq-grupos" id="f-eq"></div>
+        </fieldset>
         <div class="full privado">
           <p class="privado-tit">Datos internos · no se publican en la web</p>
           <div class="form3">
@@ -444,6 +454,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 </div></div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="data/equipamiento.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -794,6 +805,9 @@ function openEditor(c){
   $("#f-fuel").value = c ? c.fuel : "Nafta"; $("#f-box").value = c ? c.box : "Manual";
   $("#f-color").value = c ? c.color : ""; $("#f-body").value = c ? c.body : "";
   $("#f-hl").value = c ? c.hl.join("\n") : "";
+  const eq = (c && c.eq) || [];
+  $("#f-eq").innerHTML = (window.MASIV_EQUIPAMIENTO || []).map(g => `<div class="eq-grupo"><p>${esc(g.grupo)}</p>${g.items.map(i =>
+    `<label><input type="checkbox" value="${esc(i.id)}" ${eq.includes(i.id) ? "checked" : ""}><span>${esc(i.nombre)}</span></label>`).join("")}</div>`).join("");
   $("#e-del").hidden = !c || ed.vendido; $("#e-err").textContent = "";
   drawPhotos();
   $("#e-docs").hidden = !c;
@@ -873,6 +887,7 @@ $("#e-form").addEventListener("submit", async e => {
     year: +$("#f-year").value, km: +$("#f-km").value,
     fuel: $("#f-fuel").value, box: $("#f-box").value, color: $("#f-color").value, body: $("#f-body").value,
     hl: $("#f-hl").value.split("\n"),
+    eq: [...document.querySelectorAll("#f-eq input:checked")].map(i => i.value),
     // "Pausado" no se ve en la web pero conserva si está reservado (ej. con una seña vigente).
     hidden: $("#f-estado").value === "pausado",
     estado: $("#f-estado").value === "pausado" ? ed.estadoBase : $("#f-estado").value,

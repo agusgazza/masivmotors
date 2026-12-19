@@ -86,17 +86,7 @@ section.block{padding-block:clamp(56px,8vw,112px)}
 /* stock */
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,2.6vw,36px) clamp(16px,2vw,28px)}
 @media (max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* celular: dos columnas, con textos y etiquetas más chicos para que entren */
-@media (max-width:560px){
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
-  .car h3{font-size:.86rem}
-  .car .meta{padding-top:9px}
-  .car .sub{font-size:.78rem}
-  .badges{top:8px;left:8px;gap:4px;flex-wrap:wrap;right:8px}
-  .badge,.count{font-size:.66rem;padding:.3em .6em}
-  .badge.num{display:none} /* los km ya están debajo de la foto */
-  .count{right:8px;bottom:8px}
-}
+@media (max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}}
 .car{display:flex;flex-direction:column;text-decoration:none;min-width:0}
 .car .ph{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--panel)}
 .car .ph img{width:100%;height:100%;object-fit:cover;object-position:50% 60%;transition:transform .5s cubic-bezier(.2,.7,.1,1)}
@@ -178,6 +168,17 @@ footer img{height:26px;width:auto;opacity:.9}
 .shots img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease,opacity .2s}
 .shots button:hover img{transform:scale(1.05)}
 .h3{font-size:clamp(1.3rem,2.4vw,1.9rem);margin:0 0 20px}
+/* ficha del auto: garantía y equipamiento */
+.garantia-ficha{display:grid;gap:4px;margin:0 0 36px;padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:var(--r)}
+.garantia-ficha strong{font-family:var(--display);font-stretch:112%;font-size:1.05rem}
+.garantia-ficha span{color:var(--mute);font-size:.92rem}
+.eq-tit{margin-top:40px}
+.eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 28px}
+@media (max-width:520px){.eq{grid-template-columns:1fr}}
+.eq h3{margin:0 0 8px;color:var(--mute);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.eq ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.eq li{display:flex;gap:10px;align-items:baseline}
+.eq li::before{content:"\2713";color:var(--amber);font-weight:700}
 
 /* lightbox */
 .lb{position:fixed;inset:0;z-index:100;background:rgba(5,5,6,.96);display:grid;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top,0px) + 12px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px))}
@@ -323,6 +324,21 @@ footer img{height:26px;width:auto;opacity:.9}
 /* auto señado y botón de precio */
 .badge.res{background:var(--amber);color:#111;border-color:transparent;backdrop-filter:none}
 .eyebrow .badge.res{font-family:var(--body);letter-spacing:0;text-transform:none;vertical-align:.1em}
+/* garantía sobre la foto de cada tarjeta */
+.gar{position:absolute;left:12px;bottom:12px;z-index:1;color:var(--paper)}
+.gar::before{content:"";display:inline-block;width:.55em;height:.55em;margin-right:.45em;border-radius:50%;background:var(--amber);vertical-align:.05em}
+/* celular: tarjetas en dos columnas, con textos y etiquetas más chicos para que entren
+   (va después de los estilos de la tarjeta para que no los pisen) */
+@media (max-width:560px){
+  .car h3{font-size:.86rem}
+  .car .meta{padding-top:9px}
+  .car .sub{font-size:.78rem}
+  .badges{top:8px;left:8px;right:8px;gap:4px;flex-wrap:wrap}
+  .badge,.count{font-size:.66rem;padding:.3em .6em}
+  .badge.num{display:none} /* los km ya están debajo de la foto */
+  .gar{left:8px;bottom:8px}
+  .car .count{display:none} /* deja lugar a la garantía */
+}
 .vprice .btn{white-space:nowrap}
 
 /* ── permutas ─────────────────────────────────────────────────── */
@@ -592,6 +608,7 @@ main>section[id]{scroll-margin-top:64px}
 
 <script src="data/config.js"></script>
 <script src="data/cars.js"></script>
+<script src="data/equipamiento.js"></script>
 <script>
 // Número de WhatsApp de la agencia: se configura en el panel admin (pestaña WhatsApp) y llega en data/config.js.
 // Este es el de respaldo, por si ese archivo no carga.
@@ -602,6 +619,14 @@ const WHATSAPP = (window.MASIV_CONFIG && /^\d{10,15}$/.test(window.MASIV_CONFIG.
 const $ = (s, r=document) => r.querySelector(s);
 const km = n => n.toLocaleString("es-AR") + " km";
 const pad = n => String(n).padStart(2, "0");
+const GARANTIA_DIAS = 90; // la garantía de motor y caja que figura en los documentos de entrega
+// Equipamiento tildado en el panel, agrupado como en data/equipamiento.js. Solo lo que tiene: nada de "no tiene".
+const equipamientoHtml = c => {
+  const tiene = new Set(c.eq || []);
+  const grupos = (window.MASIV_EQUIPAMIENTO || []).map(g => ({ grupo: g.grupo, items: g.items.filter(i => tiene.has(i.id)) })).filter(g => g.items.length);
+  if (!grupos.length) return "";
+  return `<h2 class="display h3 eq-tit">Equipamiento</h2><div class="eq">${grupos.map(g => `<div><h3>${esc(g.grupo)}</h3><ul>${g.items.map(i => `<li>${esc(i.nombre)}</li>`).join("")}</ul></div>`).join("")}</div>`;
+};
 const CARS = (window.MASIV_CARS || []).filter(c => !c.hidden && c.estado !== "vendido"); // los vendidos ya no están en cars.js; esto es por las dudas
 // Link propio de cada auto (/auto/<slug>, el que se comparte): se abre ese auto y adentro se sigue navegando con #.
 { const m = /^\/auto\/([a-z0-9-]+)\/?$/.exec(location.pathname); if (m) history.replaceState(null, "", "/#" + m[1]); }
@@ -616,7 +641,7 @@ const waLink = text => "https://wa.me/" + WHATSAPP + "?text=" + encodeURICompone
 function wireWa(root=document){ root.querySelectorAll("[data-wa]").forEach(a => { a.href = waLink(a.dataset.wa); }); }
 
 // stock: filtros por tipo, orden y tarjetas
-$("#stock-note").textContent = window.MASIV_CARS ? CARS.length + " vehículos, todos revisados y listos para transferir." : "No se pudo cargar el stock. Escribinos por WhatsApp y te contamos qué tenemos.";
+$("#stock-note").textContent = window.MASIV_CARS ? CARS.length + ` vehículos, todos revisados, con ${GARANTIA_DIAS} días de garantía en motor y caja.` : "No se pudo cargar el stock. Escribinos por WhatsApp y te contamos qué tenemos.";
 const typeOf = c => String(c.body || "Otros").split(" ·")[0];
 const isAuto = c => /autom/i.test(c.box || "");
 const filters = [["", "Todos", CARS.length]];
@@ -649,6 +674,7 @@ function renderGrid(){
     <div class="ph">
       <div class="badges">${reservado(c) ? '<span class="badge res">Reservado</span>' : ""}${isAuto(c) ? '<span class="badge">Automática</span>' : ""}${c.km < 90000 ? '<span class="badge num">' + km(c.km) + "</span>" : ""}</div>
       <img src="${coverOf(c)}" alt="${esc(c.brand+" "+c.model+" "+c.year)}" loading="lazy">
+      <span class="badge gar">Garantía ${GARANTIA_DIAS} días</span>
       ${(c.photos || []).length > 1 ? `<span class="count num">${c.photos.length} fotos</span>` : ""}
     </div>
     <div class="meta"><h3>${esc(c.brand)} ${esc(c.model)}</h3></div>
@@ -878,8 +904,10 @@ function renderVehicle(c){
         <div><dt>Color</dt><dd>${esc(c.color)}</dd></div>
         <div><dt>Carrocería</dt><dd>${esc(c.body.split(" · ")[0])}</dd></div>
       </dl>
+      <div class="garantia-ficha"><strong>Garantía de ${GARANTIA_DIAS} días</strong><span>Cubre motor y caja de cambios, desde el día de la entrega. Te la damos por escrito.</span></div>
       <h2 class="display h3">Sobre esta unidad</h2>
       <ul class="hl">${c.hl.map(h => `<li><span>${esc(h)}</span></li>`).join("")}<li><span>Se entrega con VTV y libre de deudas</span></li></ul>
+      ${equipamientoHtml(c)}
     </div>
     <aside class="side">
       <h2>¿Te interesa?</h2>
