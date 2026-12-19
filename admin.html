@@ -12,8 +12,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--floor);color:var(--paper);font:16px/1.5 var(--body)}
 [hidden]{display:none!important}
-.wrap{max-width:1000px;margin:auto;padding:0 20px 80px}
-.wrap.ancho{max-width:1320px}
+.wrap{max-width:1680px;margin:auto;padding:0 clamp(20px,3vw,44px) 80px}
 h1,h2,.btn,label b,legend{font-family:var(--display);font-stretch:115%;text-transform:uppercase}
 h1{font-weight:900;font-size:clamp(1.5rem,4vw,2.2rem);margin:0}
 h2{font-weight:800;font-size:1rem;margin:0}
@@ -216,6 +215,20 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .perm .pie label{font-size:.78rem;color:var(--mute);display:grid;gap:4px}
 .perm .pie textarea{min-height:2.6em;resize:vertical}
 @media (max-width:760px){.perm .pie{grid-template-columns:1fr}}
+/* PC: el panel usa el ancho de la pantalla */
+@media (min-width:1100px){
+  #list,#senas-list,#vend-list{grid-template-columns:repeat(2,minmax(0,1fr))} /* listas en dos columnas */
+}
+@media (min-width:1200px){
+  /* ficha del auto: datos cortos de a cuatro por fila (versión y "sobre esta unidad" ocupan dos) */
+  #v-edit .form{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #v-edit .form .media{grid-column:span 2}
+  .eq-grupos{grid-template-columns:repeat(4,minmax(0,1fr))}
+  /* inicio: la consulta de crédito y los números lado a lado */
+  #v-inicio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
+  #v-inicio>:first-child,#v-inicio>.ini-grid{grid-column:1/-1}
+  #v-inicio .ini-numeros{margin-top:20px;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -303,14 +316,14 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
       <div class="form">
         <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
         <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
-        <label class="full"><b>Versión</b><input id="f-ver" maxlength="80" placeholder="Ej. 1.6 Titanium 4x2"></label>
+        <label class="full media"><b>Versión</b><input id="f-ver" maxlength="80" placeholder="Ej. 1.6 Titanium 4x2"></label>
         <label><b>Año</b><input id="f-year" type="number" min="1950" max="2100" required></label>
         <label><b>Kilometraje</b><input id="f-km" type="number" min="0" required></label>
         <label><b>Combustible</b><input id="f-fuel" list="fuels"></label>
         <label><b>Caja</b><input id="f-box" list="boxes"></label>
         <label><b>Color</b><input id="f-color" maxlength="30"></label>
         <label><b>Carrocería</b><input id="f-body" list="bodies" placeholder="Ej. SUV · 7 asientos"></label>
-        <label class="full"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
+        <label class="full media"><b>Sobre esta unidad</b><textarea id="f-hl" placeholder="Un punto por línea. Ej.&#10;Service recién hecho&#10;Cubiertas nuevas"></textarea></label>
         <fieldset class="full"><legend>Equipamiento</legend>
           <p class="hint" style="margin:0">Tildá lo que tiene el auto. En la web se muestra solo lo tildado, en la ficha del auto.</p>
           <div class="eq-grupos" id="f-eq"></div>
