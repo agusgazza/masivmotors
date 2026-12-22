@@ -48,7 +48,23 @@ ul.err{padding-left:1.2em}
 .tag{display:inline-block;font-size:.7rem;border:1px solid var(--line);padding:.1em .5em;margin-left:6px;color:var(--amber);vertical-align:middle;font-family:var(--body);text-transform:none;letter-spacing:0}
 .tag.gris{color:var(--mute)}
 .tag.rojo{color:#ff6b65;border-color:#5a2320}
-@media (max-width:640px){.item{grid-template-columns:64px 1fr}.item img{width:64px;height:48px}.item .row{grid-column:1/-1}}
+/* Publicaciones: a la izquierda, la posición en la página y las flechas para cambiarla */
+.item.pub{grid-template-columns:56px 84px minmax(0,1fr)}
+.item.pub>.row{grid-column:3}
+.orden{display:grid;justify-items:center;align-content:center;gap:6px;align-self:stretch;border-right:1px solid var(--line);padding-right:10px}
+.orden .pos{font-family:var(--display);font-weight:800;font-size:1.3rem;line-height:1}
+.orden .flechas{display:flex;gap:3px}
+.orden .btn{padding:.25em .5em}
+/* PC: una fila por auto, con la foto más grande y los botones a la derecha */
+@media (min-width:1000px){
+  .item{grid-template-columns:110px minmax(0,1fr) auto}
+  .item img{width:110px;height:82px}
+  .item>.row{grid-column:auto;justify-content:flex-end;max-width:640px}
+  .item.pub{grid-template-columns:56px 110px minmax(0,1fr) auto}
+  .item.pub>.row{grid-column:auto}
+}
+@media (max-width:640px){.item{grid-template-columns:64px 1fr}.item img{width:64px;height:48px}.item .row{grid-column:1/-1}
+  .item.pub{grid-template-columns:44px 64px minmax(0,1fr)}.item.pub>.row{grid-column:1/-1}}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px}
 .form .full{grid-column:1/-1}
 .form3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -217,9 +233,6 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
 .perm .pie textarea{min-height:2.6em;resize:vertical}
 @media (max-width:760px){.perm .pie{grid-template-columns:1fr}}
 /* PC: el panel usa el ancho de la pantalla */
-@media (min-width:1100px){
-  #list,#senas-list,#vend-list{grid-template-columns:repeat(2,minmax(0,1fr))} /* listas en dos columnas */
-}
 @media (min-width:1200px){
   /* ficha del auto: datos cortos de a cuatro por fila (versión y "sobre esta unidad" ocupan dos) */
   #v-edit .form{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -520,14 +533,19 @@ async function loadList(mostrar = true){
   $("#brands").innerHTML = [...new Set(cars.map(c => c.brand))].map(b => `<option>${esc(b)}`).join("");
   $("#count").textContent = cars.length + " publicaciones. El orden de esta lista es el orden en la página.";
   $("#list").innerHTML = cars.map((c, i) => `
-    <div class="item">
+    <div class="item pub">
+      <div class="orden" title="Posición en la página">
+        <span class="pos num">${i + 1}</span>
+        <div class="flechas">
+          <button class="btn ghost sm" data-act="up" data-permiso="publicaciones" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir" title="Subir">↑</button>
+          <button class="btn ghost sm" data-act="down" data-permiso="publicaciones" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar" title="Bajar">↓</button>
+        </div>
+      </div>
       <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
       <div><h2>${esc(c.brand)} ${esc(c.model)}${c.estado === "senado" ? '<span class="tag">Reservado</span>' : ""}${c.hidden ? '<span class="tag gris">Pausado</span>' : ""}</h2>
         <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) + (c.publicarPrecio === false ? " (no se muestra en la web)" : "") : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p>
         ${c.sena ? `<p>Seña N.º ${esc(c.sena.numero)} del ${fechaCorta(c.sena.fecha)}</p>` : ""}</div>
       <div class="row">
-        <button class="btn ghost sm" data-act="up" data-permiso="publicaciones" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Subir">↑</button>
-        <button class="btn ghost sm" data-act="down" data-permiso="publicaciones" data-i="${i}" ${i === cars.length - 1 ? "disabled" : ""} aria-label="Bajar">↓</button>
         ${c.sena ? `<a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(c.sena.numero)}?imprimir=1" target="_blank">Ver seña</a>`
           : `<button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
         <button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
