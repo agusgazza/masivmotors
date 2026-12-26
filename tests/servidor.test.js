@@ -8,7 +8,7 @@ const http = require("node:http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { completar } = require("../lib/documentos");
+const { completar, estamparFirma } = require("../lib/documentos");
 const { ahoraArgentina, sumarDias } = require("../lib/fechas");
 
 const RAIZ = path.join(__dirname, "..");
@@ -436,7 +436,8 @@ test("un documento generado no cambia si después se edita el auto o la empresa"
 
 test("datos de la empresa: los dos logos se pueden cambiar y volver al original", async () => {
   const emp = (await api("GET", "/api/empresa")).json;
-  assert.deepEqual(Object.keys(emp.logos), ["grupo", "marca"]);
+  assert.deepEqual(Object.keys(emp.logos), ["grupo", "marca", "firma"]);
+  assert.equal(emp.logos.firma.src, null, "la firma no tiene una por defecto");
   assert.equal(emp.logos.grupo.propio, false);
   assert.ok("recibo-venta" in emp.numeracion && "recibo-sena" in emp.numeracion);
   assert.ok(!("entrega" in emp.numeracion), "la entrega tiene numeración interna, no se configura");
@@ -445,6 +446,26 @@ test("datos de la empresa: los dos logos se pueden cambiar y volver al original"
   assert.equal(r.status, 200, r.text); assert.equal(r.json.logos.marca.propio, true);
   r = await api("PUT", "/api/empresa", { datos: emp.datos, logos: { marca: "defecto" } });
   assert.equal(r.json.logos.marca.propio, false);
+});
+
+test("firma de la agencia: sale estampada con su aclaración en la línea de la agencia; la garantía no cambia", async () => {
+  const emp = (await api("GET", "/api/empresa")).json;
+  const png = "data:image/png;base64," + fs.readFileSync(path.join(RAIZ, "img", "logo.png")).toString("base64");
+  let r = await api("PUT", "/api/empresa", { datos: { ...emp.datos, firma_aclaracion: "Ana Gómez, socia gerente" }, logos: { firma: { data: png } } });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.logos.firma.propio, true); assert.match(r.json.logos.firma.src, /^data:image\/png;base64,/);
+  const c = await nuevoAuto("firma", "AF123GH");
+  const previa = (await api("POST", "/api/documentos/recibo-sena/vista-previa", sena(c.slug))).json;
+  assert.deepEqual(previa.errores, [], JSON.stringify(previa.errores));
+  assert.equal((previa.html.match(/class="firma-img"/g) || []).length, 1, "la vista previa (el original) sale firmada");
+  assert.equal((previa.html.match(/Aclaración: Ana Gómez, socia gerente/g) || []).length, 1);
+  assert.match(previa.html, /Firma del comprador<\/b><br>Aclaración:<br>DNI:/, "la línea del comprador queda en blanco");
+  // Sin firma cargada vuelve a salir en blanco; la aclaración se puede dejar vacía.
+  r = await api("PUT", "/api/empresa", { datos: { ...emp.datos, firma_aclaracion: "" }, logos: { firma: "defecto" } });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.logos.firma.src, null);
+  assert.ok(!(await api("POST", "/api/documentos/recibo-sena/vista-previa", sena(c.slug))).json.html.includes("firma-img"));
+  // Una hoja sin línea de la agencia (la garantía) queda igual.
+  const garantia = '<div class="firma"><b>Firma y aclaración del comprador</b><br>Aclaración: X</div>';
+  assert.equal(estamparFirma(garantia, { src: png, empresa_razon_social: "ARMAR GROUP S.R.L.", firma_aclaracion: "Ana" }), garantia);
 });
 
 test("códigos públicos: el siguiente disponible y nunca el de un auto eliminado", async () => {

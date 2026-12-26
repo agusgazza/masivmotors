@@ -71,7 +71,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
 | `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
 | `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
-| `empresa.json`, `logo-grupo.*`, `logo-marca.*` | Datos de la empresa y los logos propios, si se cargaron. |
+| `empresa.json`, `logo-grupo.*`, `logo-marca.*`, `logo-firma.*` | Datos de la empresa, los logos propios y la imagen de la firma de la agencia, si se cargaron. |
 | `numeracion.json`, `codigos.json` | Último número usado de cada documento y último código público de auto. |
 | `usuarios.json` | Usuarios del panel, sus permisos y sus claves cifradas. |
 | `respaldo/` | Copia de `data/cars.js` de antes de sacarle los precios. |
@@ -143,6 +143,8 @@ node herramientas/actualizar-localidades.js
 - la seña (si no está aplicada a una venta): se puede volver a poner el auto como disponible.
 
 Cada documento tiene su numeración propia (la entrega, una interna que no se imprime). Los datos de la empresa, los dos logos y el próximo número de cada documento se cargan en **Configuración**.
+
+**Firma de la agencia:** en **Configuración → Firma de la agencia** se carga una imagen de la firma (foto o escaneo en birome sobre papel blanco, recortada) y, si se quiere, su aclaración (nombre y cargo). Desde ahí, el recibo de seña, el de venta y la declaración de entrega salen con la firma estampada sobre la línea "Firma <razón social>" y la aclaración completa; la línea del comprador queda en blanco. La garantía no tiene línea de la agencia y no cambia. Es una imagen de la firma, no una firma digital con certificado (Ley 25.506). Los documentos ya generados no cambian; con **Quitar firma** los próximos vuelven a salir en blanco.
 
 ### Carpeta del auto: firmados y papeles
 
