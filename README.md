@@ -84,7 +84,9 @@ Conviene tener una copia de seguridad de esa carpeta. Si el proyecto está en On
 
 ## El panel
 
-Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Vendidos**, **Permutas** y **Configuración** (WhatsApp de la web, datos de la empresa, logos y numeración).
+Pestañas: **Inicio**, **Publicaciones**, **Señas**, **Documentación**, **Permutas** y **Configuración** (WhatsApp de la web, datos de la empresa, logos y numeración).
+
+La **patente es obligatoria** al cargar un auto (y al editar uno publicado): con ella se lo encuentra en Documentación.
 
 **Inicio** es lo primero que se ve al entrar: el resumen del día.
 - Números: publicados, reservados, señas vigentes, pausados, vendidos en el mes y permutas nuevas (cada uno lleva a su pestaña).
@@ -116,16 +118,16 @@ Cada auto tiene un código público que se asigna solo al crearlo. Nunca se reut
 
 ## Documentos: seña, venta y entrega
 
-Se generan con los botones de cada auto en las listas del panel (**Publicaciones**, **Señas** y **Vendidos**) o desde su ficha, con vista previa. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo. Al generar se asigna el número, se guarda una copia fija (que no cambia aunque después se edite el auto o la empresa) y se abre la impresión: "Guardar como PDF" o imprimir.
+Se generan desde la **carpeta de cada auto** (en **Documentación**, o con el botón **Carpeta** de Publicaciones y Señas), con vista previa. El recibo de venta también sale directo desde **Señas** y desde **Inicio**. Si algo no entra en la hoja, se marca y no deja generar hasta corregirlo. Al generar se asigna el número, se guarda una copia fija (que no cambia aunque después se edite el auto o la empresa) y se abre la impresión: "Guardar como PDF" o imprimir.
 
-1. **Recibo de seña.** Se carga el comprador (con el DNI se completan solos los datos de uno ya cargado) y la operación. Si el auto no tiene patente, se pide ahí y queda guardada. El auto pasa a "Señado" (en la web, "Reservado"). Hay una sola seña vigente por auto: para hacer otra, primero se anula la anterior.
-2. **Recibo de venta.** Si el auto tiene seña vigente, trae el comprador y la moneda de la seña y muestra el saldo pendiente; el monto lo completás vos. Al generarlo, la seña queda "aplicada" y el auto pasa a "Vendido": sale de la web y aparece en la pestaña **Vendidos**.
+1. **Recibo de seña.** Se carga el comprador (con el DNI se completan solos los datos de uno ya cargado) y la operación. Si el auto no tiene patente (autos cargados antes de que fuera obligatoria), se pide ahí y queda guardada. El auto pasa a "Señado" (en la web, "Reservado"). Hay una sola seña vigente por auto: para hacer otra, primero se anula la anterior.
+2. **Recibo de venta.** Si el auto tiene seña vigente, trae el comprador y la moneda de la seña y muestra el saldo pendiente; el monto lo completás vos. Al generarlo, la seña queda "aplicada" y el auto pasa a "Vendido": sale de la web y sigue en **Documentación**, con el filtro "Vendidos".
 3. **Documentos de entrega** (solo autos vendidos). Un documento de tres hojas: la declaración de indemnidad dos veces (ejemplar 1 y 2 de 2) y la garantía. Trae el comprador del recibo de venta; si corregís algo, se guarda en el comprador. Queda registrada la entrega y la garantía de 90 días corridos.
 
 La pestaña **Señas** muestra los autos señados con el comprador, la seña, el saldo y la fecha de transferencia (la más cercana primero). Desde ahí se genera el recibo de venta cuando el comprador paga el total; al terminar, el panel ofrece generar en el momento los documentos de entrega.
 
 **Estado en la web.** Cada auto está Disponible, Reservado o Pausado:
-- la seña lo pasa solo a **Reservado**, y la venta lo saca de la web y lo pasa a **Vendidos** (no se borra: si se anula la venta, vuelve);
+- la seña lo pasa solo a **Reservado**, y la venta lo saca de la web y queda como **vendido** en Documentación (no se borra: si se anula la venta, vuelve);
 - **Pausado** lo saca de la web pero lo deja en el panel. Se pone o se saca con el botón "Pausar" / "Volver a publicar" de la lista, o en "Estado en la web" de la ficha;
 - con una seña vigente no se puede volver a Disponible a mano: hay que anular la seña.
 
@@ -146,15 +148,15 @@ Cada documento tiene su numeración propia (la entrega, una interna que no se im
 
 **Firma de la agencia:** en **Configuración → Firma de la agencia** se carga una imagen de la firma (foto o escaneo en birome sobre papel blanco, recortada) y, si se quiere, su aclaración (nombre y cargo). Desde ahí, el recibo de seña, el de venta y la declaración de entrega salen con la firma estampada sobre la línea "Firma <razón social>" y la aclaración completa; la línea del comprador queda en blanco. La garantía no tiene línea de la agencia y no cambia. Es una imagen de la firma, no una firma digital con certificado (Ley 25.506). Los documentos ya generados no cambian; con **Quitar firma** los próximos vuelven a salir en blanco.
 
-### Carpeta del auto: firmados y papeles
+### Documentación y carpeta del auto: firmados y papeles
 
-En la ficha de cada auto (y con el botón **Carpeta** de Publicaciones, Señas y Vendidos) está la **Carpeta del auto**:
+La pestaña **Documentación** lista todos los autos: publicados, reservados, pausados y vendidos. Se busca por patente, marca, modelo, año, código, nombre o DNI del comprador, o número de recibo, y se filtra por estado o por los que tienen firmados pendientes. Cada auto abre su **Carpeta del auto** (también con el botón **Carpeta** de Publicaciones y Señas, o desde la ficha):
 
 - **Documentos de la agencia:** los recibos y la entrega que genera el panel. Cada uno muestra si ya tiene su **copia firmada**; si no, el botón **Subir firmado** guarda el escaneo asociado a ese documento. Mientras falte, figura en **Inicio → Para completar**.
 - **Papeles del auto:** título, cédula, 08, verificación policial, informe de dominio, libre deuda, VTV, seguro, DNI del titular u otro. Se elige qué es, se puede agregar un detalle y se suben uno o varios archivos.
 - **Formatos:** PDF o fotos (JPG, PNG, WEBP), hasta 25 MB cada uno. Se reconocen por el contenido, no por el nombre.
 - **Ver** es para todos los usuarios; **subir y eliminar** piden el permiso de Documentos. Eliminar no borra el archivo: pasa a `eliminados/` dentro de la carpeta del auto, con quién y cuándo.
-- Un auto con papeles en su carpeta no se puede eliminar (se puede pausar). Los vendidos conservan su carpeta.
+- Un auto con documentos generados (aunque estén anulados) o con papeles en su carpeta no se puede eliminar: se pausa. Los vendidos conservan su carpeta.
 
 Todo queda en `data/privado/carpetas/`, que no se sube a GitHub: **hay que incluirlo en las copias de seguridad** junto con el resto de `data/privado/`.
 

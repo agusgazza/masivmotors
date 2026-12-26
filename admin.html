@@ -98,6 +98,16 @@ ul.err{padding-left:1.2em}
 
 /* documentos de un auto */
 .docs{margin-top:40px;border-top:1px solid var(--line);padding-top:24px}
+#v-carpeta .docs{margin-top:10px;border-top:0;padding-top:0}
+/* documentación: buscador y patente */
+.dc-filtros{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;margin-top:18px;align-items:end}
+.dc-filtros label{display:grid;gap:4px;font-size:.8rem;color:var(--mute)}
+@media (max-width:640px){.dc-filtros{grid-template-columns:1fr}}
+.item.dc{cursor:pointer}
+.item.dc:hover{border-color:var(--mute)}
+.patente{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:.92em;letter-spacing:.06em;background:#f4f1ea;color:#111;border:1.5px solid #111;border-radius:3px;padding:0 .45em;margin-right:8px;vertical-align:middle;text-transform:uppercase}
+.patente.sin{background:none;color:var(--mute);border:1px dashed var(--line);font-family:var(--body);font-weight:600;letter-spacing:0}
+.falta-firma{color:#ff6b65}
 .doc{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:12px 14px;margin-top:10px}
 .doc p{margin:0;color:var(--mute);font-size:.88rem}
 .doc strong{font-variant-numeric:tabular-nums}
@@ -284,7 +294,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <button type="button" data-ir="v-inicio">Inicio</button>
     <button type="button" data-ir="v-list">Publicaciones</button>
     <button type="button" data-ir="v-senas">Señas</button>
-    <button type="button" data-ir="v-vendidos">Vendidos</button>
+    <button type="button" data-ir="v-docs">Documentación</button>
     <button type="button" data-ir="v-permutas">Permutas <span class="nuevas" id="perm-n" hidden></span></button>
     <button type="button" data-ir="v-empresa">Configuración</button>
   </nav>
@@ -295,10 +305,22 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     <div class="list" id="senas-list"></div>
   </section>
 
-  <!-- ── Autos vendidos ── -->
-  <section id="v-vendidos" data-vista hidden>
-    <h1>Vendidos</h1><p class="hint">No se muestran en la web. Abrí uno para ver sus documentos o generar los de entrega.</p>
-    <div class="list" id="vend-list"></div>
+  <!-- ── Documentación: todos los autos (publicados, pausados y vendidos) con su carpeta ── -->
+  <section id="v-docs" data-vista hidden>
+    <div><h1>Documentación</h1><p class="hint">Todos los autos, publicados, pausados y vendidos, cada uno con su carpeta: los documentos que genera el panel, sus firmados y los papeles del auto.</p></div>
+    <div class="dc-filtros">
+      <label><span>Buscar</span><input id="dc-buscar" type="search" maxlength="60" placeholder="Patente, auto, comprador, DNI o N.º de recibo" autocomplete="off" spellcheck="false"></label>
+      <label><span>Mostrar</span><select id="dc-filtro">
+        <option value="">Todos</option>
+        <option value="activos">En venta: publicados, reservados y pausados</option>
+        <option value="senado">Reservados</option>
+        <option value="pausado">Pausados</option>
+        <option value="vendido">Vendidos</option>
+        <option value="falta">Les falta subir un firmado</option>
+      </select></label>
+    </div>
+    <p class="hint" id="dc-count"></p>
+    <div class="list" id="dc-list"></div>
   </section>
 
   <!-- ── Inicio: el resumen del día ── -->
@@ -339,7 +361,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <!-- ── Ficha del auto ── -->
   <div id="v-edit" data-vista hidden>
     <form id="e-form">
-      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p><span class="garantia" id="e-garantia" hidden></span><div class="row e-compartir" id="e-compartir" hidden></div></div><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div>
+      <div class="row" style="justify-content:space-between"><div><h1 id="e-title"></h1><p class="hint" id="e-sub"></p><span class="garantia" id="e-garantia" hidden></span><div class="row e-compartir" id="e-compartir" hidden></div></div><div class="row"><button class="btn ghost sm" type="button" id="e-carpeta" hidden>Carpeta del auto</button><button class="btn ghost sm" type="button" id="e-back">← Volver</button></div></div>
       <div class="form">
         <label><b>Marca</b><input id="f-brand" list="brands" required maxlength="40"></label>
         <label><b>Modelo</b><input id="f-model" required maxlength="60"></label>
@@ -365,7 +387,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
         <div class="full privado">
           <p class="privado-tit">Datos internos · no se publican en la web</p>
           <div class="form3">
-            <label><b>Patente</b><input id="f-dominio" maxlength="10" placeholder="AA000AA o AAA000" autocomplete="off" spellcheck="false"></label>
+            <label><b>Patente</b><input id="f-dominio" maxlength="10" placeholder="AA000AA o AAA000" autocomplete="off" spellcheck="false" required><span class="hint">Obligatoria: con la patente encontrás el auto y sus papeles en Documentación.</span></label>
           </div>
         </div>
         <label class="full"><b>Estado en la web</b><select id="f-estado">
@@ -387,11 +409,17 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
         <button class="btn danger" type="button" id="e-del" data-permiso="eliminar">Eliminar publicación</button>
       </div>
     </form>
+  </div>
 
-    <section class="docs" id="e-docs" hidden>
-      <h2>Carpeta del auto</h2>
+  <!-- ── Carpeta del auto: documentos, firmados y papeles ── -->
+  <section id="v-carpeta" data-vista hidden>
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h1 id="k-title"></h1><p class="hint" id="k-sub"></p><span class="garantia" id="k-garantia" hidden></span></div>
+      <div class="row"><button class="btn ghost sm" type="button" id="k-editar"></button><button class="btn ghost sm" type="button" id="k-back">← Volver</button></div>
+    </div>
+    <section class="docs" id="e-docs">
       <p class="hint">Los documentos que genera el panel, sus copias firmadas y los papeles del auto (título, cédula, 08…). Todo queda en esta PC, en <code>data/privado/carpetas/</code>.</p>
-      <div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3>Documentos de la agencia</h3><p class="hint">Se generan con los datos guardados del auto: si cambiaste algo arriba, guardá primero. Una vez firmados, escanealos y subí el firmado.</p></div><div class="row" id="e-doc-btns"></div></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3>Documentos de la agencia</h3><p class="hint">Se generan con los datos guardados del auto. Una vez firmados, escanealos y subí el firmado.</p></div><div class="row" id="e-doc-btns"></div></div>
       <div class="bloqueos" id="e-doc-bloqueos"></div>
       <div id="e-doc-list"></div>
       <h3>Papeles del auto</h3>
@@ -405,7 +433,7 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
       <div id="cp-list"></div>
       <input type="file" id="cp-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
     </section>
-  </div>
+  </section>
 
   <!-- ── Generar un documento (recibo de seña, etc.) ── -->
   <section id="v-doc" data-vista hidden>
@@ -537,7 +565,7 @@ function show(v){ $("#v-file").hidden = v !== "file"; $("#v-login").hidden = v !
 function vista(id){
   document.querySelectorAll("[data-vista]").forEach(el => el.hidden = el.id !== id);
   $("#v-app").classList.toggle("ancho", id === "v-doc");
-  if (id !== "v-edit" && id !== "v-doc") seccionActual = id;
+  if (id !== "v-edit" && id !== "v-doc" && id !== "v-carpeta") seccionActual = id;
   document.querySelectorAll("[data-ir]").forEach(b => b.setAttribute("aria-current", b.dataset.ir === seccionActual));
   window.scrollTo(0, 0);
 }
@@ -548,7 +576,7 @@ const textoGarantia = g => g ? (g.vigente ? `Garantía vigente hasta ${fechaCort
 
 document.querySelector(".tabs").addEventListener("click", e => {
   const b = e.target.closest("[data-ir]"); if (!b) return;
-  const ir = {"v-inicio": abrirInicio, "v-list": () => loadList(), "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa}[b.dataset.ir];
+  const ir = {"v-inicio": abrirInicio, "v-list": () => loadList(), "v-senas": abrirSenas, "v-docs": () => abrirDocumentacion(), "v-permutas": abrirPermutas, "v-empresa": abrirEmpresa}[b.dataset.ir];
   ed = null; ir().catch(err => toast(err.message));
 });
 
@@ -568,16 +596,12 @@ async function loadList(mostrar = true){
       </div>
       <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
       <div><h2>${esc(c.brand)} ${esc(c.model)}${c.estado === "senado" ? '<span class="tag">Reservado</span>' : ""}${c.hidden ? '<span class="tag gris">Pausado</span>' : ""}</h2>
-        <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) + (c.publicarPrecio === false ? " (no se muestra en la web)" : "") : "sin precio"}${c.dominio ? " · " + esc(c.dominio) : ""} · ${c.photos.length} fotos</p>
+        <p>Código ${c.codigo} · ${c.year} · ${c.km.toLocaleString("es-AR")} km · ${c.precio ? esc(precioTxt(c.precio)) + (c.publicarPrecio === false ? " (no se muestra en la web)" : "") : "sin precio"} · ${c.dominio ? esc(c.dominio) : '<span class="falta-firma">falta la patente</span>'} · ${c.photos.length} fotos</p>
         ${c.sena ? `<p>Seña N.º ${esc(c.sena.numero)} del ${fechaCorta(c.sena.fecha)}</p>` : ""}</div>
       <div class="row">
-        ${c.sena ? `<a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(c.sena.numero)}?imprimir=1" target="_blank">Ver seña</a>`
-          : `<button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
-        <button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
-        <button class="btn ghost sm" data-act="visible" data-permiso="publicaciones" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
         <button class="btn ghost sm" data-act="carpeta" data-i="${i}">Carpeta${c.papeles ? ` (${c.papeles})` : ""}</button>
-        <button class="btn ghost sm" data-act="edit" data-i="${i}">Editar</button>
-        <button class="btn danger sm" data-act="del" data-permiso="eliminar" data-i="${i}">Eliminar</button>
+        <button class="btn ghost sm" data-act="visible" data-permiso="publicaciones" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
+        <button class="btn sm" data-act="edit" data-i="${i}">Editar</button>
       </div>
     </div>`).join("");
   if (mostrar) { ed = null; vista("v-list"); }
@@ -603,7 +627,7 @@ $("#list").addEventListener("click", async e => {
   } catch (err) { toast(err.message); }
 });
 function askDelete(c){
-  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Se borran definitivamente la publicación, sus fotos, la patente y el precio: no se puede deshacer. Los recibos que ya se generaron se conservan.`;
+  $("#m-text").textContent = `¿Eliminar ${c.brand} ${c.model} ${c.year}? Se borran definitivamente la publicación, sus fotos, la patente y el precio: no se puede deshacer. Si el auto ya tiene documentos o papeles en su carpeta, no se puede eliminar: pausalo.`;
   $("#modal").hidden = false;
   $("#m-ok").onclick = async () => {
     $("#modal").hidden = true;
@@ -697,28 +721,70 @@ $("#perm-list").addEventListener("click", async e => {
 });
 
 // ── vendidos y garantías ──
-async function abrirVendidos(){
-  vendidos = await call("GET", "/api/vendidos");
-  $("#vend-list").innerHTML = vendidos.length ? vendidos.map((c, i) => `
-    <div class="item">
-      <img src="${srcOf(c.slug, c.cover || c.photos[0])}" alt="">
-      <div><h2>${esc(c.brand)} ${esc(c.model)} ${c.year}</h2>
-        <p>Código ${c.codigo}${c.dominio ? " · " + esc(c.dominio) : ""}${c.venta ? ` · Vendido a ${esc(c.venta.comprador)} el ${fechaCorta(c.venta.fecha)}` : ""}</p>
-        <p>${c.entrega ? `Entregado el ${fechaCorta(c.entrega.fecha)} · ${esc(textoGarantia(c.garantia))}` : "Falta generar los documentos de entrega"}</p></div>
-      <div class="row">
-        ${c.venta ? `<a class="btn ghost sm" href="/api/documentos/recibo-venta/${esc(c.venta.numero)}?imprimir=1" target="_blank">Ver recibo de venta</a>` : ""}
-        ${c.entrega ? `<a class="btn ghost sm" href="/api/documentos/entrega/${esc(c.entrega.documento)}?imprimir=1" target="_blank">Ver documentos de entrega</a>`
-          : c.venta ? `<button class="btn sm" data-permiso="documentos" data-vend-entrega="${i}">Documentos de entrega</button>` : ""}
-        <button class="btn ghost sm" data-vend="${i}">Carpeta${c.papeles ? ` (${c.papeles})` : ""}</button>
-      </div>
-    </div>`).join("") : '<p class="hint">Todavía no hay autos vendidos.</p>';
-  ed = null; vista("v-vendidos");
+// ── documentación: todos los autos (publicados, pausados y vendidos) con su carpeta ──
+let docu = [];
+const ESTADO_AUTO = {disponible: "", senado: '<span class="tag">Reservado</span>', pausado: '<span class="tag gris">Pausado</span>', vendido: '<span class="tag gris">Vendido</span>'};
+const patenteHtml = d => d ? `<span class="patente">${esc(d)}</span>` : '<span class="patente sin">Sin patente</span>';
+const sinTildes = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const compacto = s => sinTildes(s).replace(/[\s.\-\/]/g, "");
+async function abrirDocumentacion(filtro){
+  if (filtro != null) $("#dc-filtro").value = filtro;
+  docu = await call("GET", "/api/documentacion");
+  pintarDocumentacion();
+  ed = null; vista("v-docs");
 }
-$("#vend-list").addEventListener("click", e => {
-  const b = e.target.closest("[data-vend]"), en = e.target.closest("[data-vend-entrega]");
-  if (b) verCarpeta(vendidos[+b.dataset.vend]);
-  if (en) abrirDocumento("entrega", vendidos[+en.dataset.vendEntrega], "v-vendidos").catch(err => toast(err.message));
+function pintarDocumentacion(){
+  // Cada palabra buscada tiene que estar en el auto: patente, marca, modelo, versión, año, código, compradores, DNI o número de documento.
+  const q = sinTildes($("#dc-buscar").value).split(/\s+/).map(compacto).filter(Boolean), f = $("#dc-filtro").value;
+  const lista = docu.filter(a => {
+    if (f === "activos" && a.vendido) return false;
+    if (["senado", "pausado", "vendido"].includes(f) && a.estado !== f) return false;
+    if (f === "falta" && !a.faltanFirmados) return false;
+    if (!q.length) return true;
+    const texto = compacto([a.dominio, a.brand, a.model, a.ver, a.year, a.codigo, ...a.compradores.flatMap(c => [c.nombre, c.dni]), ...a.numeros].join(" "));
+    return q.every(t => texto.includes(t));
+  });
+  $("#dc-count").textContent = !docu.length ? "" : lista.length === docu.length ? `${docu.length} autos.` : `${lista.length} de ${docu.length} autos.`;
+  $("#dc-list").innerHTML = lista.length ? lista.map(a => {
+    const quien = a.venta ? `Vendido a ${esc(a.venta.comprador)} el ${fechaCorta(a.venta.fecha)}` : a.sena ? `Señado por ${esc(a.sena.comprador)} el ${fechaCorta(a.sena.fecha)}` : "";
+    const carpeta = [a.documentos ? `${a.documentos} documento${a.documentos === 1 ? "" : "s"}` : "Sin documentos", a.archivos ? `${a.archivos} archivo${a.archivos === 1 ? "" : "s"} subido${a.archivos === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+    return `
+    <div class="item dc" data-dc="${esc(a.slug)}">
+      <img src="${srcOf(a.slug, a.foto)}" alt="">
+      <div><h2>${patenteHtml(a.dominio)}${esc(a.brand)} ${esc(a.model)} ${a.year}${ESTADO_AUTO[a.estado] || ""}</h2>
+        <p>Código ${a.codigo}${a.ver ? " · " + esc(a.ver) : ""}${quien ? " · " + quien : ""}</p>
+        <p>${carpeta}${a.faltanFirmados ? ` · <span class="falta-firma">Falta subir ${a.faltanFirmados} firmado${a.faltanFirmados === 1 ? "" : "s"}</span>` : ""}</p></div>
+      <div class="row"><button class="btn ghost sm" type="button">Abrir carpeta</button></div>
+    </div>`; }).join("") : `<p class="hint">${docu.length ? "No hay autos que coincidan con la búsqueda." : "Todavía no hay autos cargados."}</p>`;
+}
+$("#dc-buscar").addEventListener("input", pintarDocumentacion);
+$("#dc-filtro").addEventListener("change", pintarDocumentacion);
+$("#dc-list").addEventListener("click", e => {
+  const it = e.target.closest("[data-dc]");
+  if (it) abrirCarpeta(it.dataset.dc).catch(err => toast(err.message));
 });
+
+// ── carpeta del auto (pantalla propia): documentos, firmados y papeles ──
+let carpetaCar = null;
+async function abrirCarpeta(slug){
+  [cars, vendidos] = await Promise.all([call("GET", "/api/cars"), call("GET", "/api/vendidos")]);
+  const c = cars.find(x => x.slug === slug) || vendidos.find(x => x.slug === slug);
+  if (!c) { toast("Ese auto ya no existe."); return irA(seccionActual); }
+  carpetaCar = c;
+  const estado = c.vendido ? "Vendido" : c.hidden ? "Pausado" : c.estado === "senado" ? "Reservado" : "Publicado";
+  $("#k-title").innerHTML = `${patenteHtml(c.dominio)}${esc(c.brand)} ${esc(c.model)} ${c.year}`;
+  $("#k-sub").textContent = `Código ${c.codigo}${c.ver ? " · " + c.ver : ""} · ${estado}`;
+  const g = $("#k-garantia");
+  g.hidden = !c.garantia; if (c.garantia) { g.textContent = textoGarantia(c.garantia); g.className = "garantia " + (c.garantia.vigente ? "vigente" : "vencida"); }
+  $("#k-editar").textContent = c.vendido ? "Ver ficha del auto" : "Editar publicación";
+  $("#e-doc-btns").innerHTML = ""; $("#e-doc-bloqueos").innerHTML = ""; $("#e-doc-list").innerHTML = ""; $("#cp-list").innerHTML = "";
+  ed = null; vista("v-carpeta");
+  try { await cargarDocumentos(c); } catch (err) { $("#e-doc-list").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+}
+const verCarpeta = c => abrirCarpeta(c.slug).catch(err => toast(err.message));
+$("#k-back").onclick = () => irA(seccionActual).catch(err => toast(err.message));
+$("#k-editar").onclick = () => { if (carpetaCar) openEditor(carpetaCar, "v-carpeta"); };
+
 
 // ── señas vigentes ──
 let senas = [];
@@ -787,7 +853,8 @@ async function abrirInicio(){
   ].map(([v, t, ir]) => `<button type="button" data-ini-ir="${ir}"><b>${v}</b><span>${t}</span></button>`).join("");
 
   const tarjeta = (titulo, cuenta, cuerpo, urgente) => `<section class="ini-card${urgente ? " urgente" : ""}"><h2>${titulo}<span class="n">${cuenta}</span></h2>${cuerpo}</section>`;
-  const autoLink = (slug, texto) => `<b><a href="#" data-ini-auto="${esc(slug)}" style="color:inherit">${esc(texto)}</a></b>`;
+  // El nombre del auto abre su carpeta (o su ficha, si lo que falta es de la publicación).
+  const autoLink = (slug, texto, ficha = false) => `<b><a href="#" data-ini-${ficha ? "auto" : "carpeta"}="${esc(slug)}" style="color:inherit">${esc(texto)}</a></b>`;
 
   // Transferencias de los próximos 7 días (y las atrasadas).
   const tr = r.transferencias.map((s, i) => `<div class="ini-item">
@@ -821,7 +888,7 @@ async function abrirInicio(){
       <div class="row"><button class="btn ghost sm" type="button" data-permiso="documentos" data-ini-entrega="${i}">Documentos de entrega</button></div></div>`),
     ...(r.sinFirmar || []).map(f => `<div class="ini-item"><p>${autoLink(f.slug, f.auto)} <span class="hint">código ${f.codigo}</span></p><p class="quien">Falta subir el firmado: ${esc(f.documento)}.</p>
       <div class="row"><button class="btn ghost sm" type="button" data-ini-carpeta="${esc(f.slug)}">Abrir carpeta</button></div></div>`),
-    ...r.incompletos.map(c => `<div class="ini-item"><p>${autoLink(c.slug, c.auto)} <span class="hint">código ${c.codigo}</span></p><p class="quien">Falta: ${esc(c.falta.join(", "))}.</p></div>`),
+    ...r.incompletos.map(c => `<div class="ini-item"><p>${autoLink(c.slug, c.auto, true)} <span class="hint">código ${c.codigo}</span></p><p class="quien">Falta: ${esc(c.falta.join(", "))}.</p></div>`),
   ];
   const bloqueFalta = tarjeta("Para completar", falta.length || "",
     falta.slice(0, 6).join("") + (falta.length > 6 ? `<p class="ini-mas">Y ${falta.length - 6} más.</p>` : "") || '<p class="ini-vacio">Todo completo.</p>');
@@ -835,14 +902,14 @@ $("#v-inicio").addEventListener("click", e => {
   if (ir) { e.preventDefault(); irA(ir.dataset.iniIr).catch(err => toast(err.message)); }
   if (auto) { e.preventDefault(); abrirAuto(auto.dataset.iniAuto).catch(err => toast(err.message)); }
   const carp = e.target.closest("[data-ini-carpeta]");
-  if (carp) abrirCarpeta(carp.dataset.iniCarpeta).catch(err => toast(err.message));
+  if (carp) { e.preventDefault(); abrirCarpeta(carp.dataset.iniCarpeta).catch(err => toast(err.message)); }
   if (venta) abrirDocumento("recibo-venta", inicio.transferencias[+venta.dataset.iniVenta].auto, "v-inicio").catch(err => toast(err.message));
   if (entrega) abrirDocumento("entrega", inicio.sinEntrega[+entrega.dataset.iniEntrega].car, "v-inicio").catch(err => toast(err.message));
 });
 
 // ── ficha del auto ──
-function openEditor(c){
-  ed = {slug: c ? c.slug : null, vendido: !!(c && c.vendido), photos: c ? c.photos.map(name => ({name})) : [], cover: null};
+function openEditor(c, volver = null){
+  ed = {slug: c ? c.slug : null, vendido: !!(c && c.vendido), photos: c ? c.photos.map(name => ({name})) : [], cover: null, volver};
   if (c) ed.cover = ed.photos.find(p => p.name === c.cover) || c.cover || null;
   $("#e-title").textContent = c ? `${c.brand} ${c.model} ${c.year}` : "Nueva publicación";
   $("#e-sub").textContent = c ? `Código ${c.codigo}${c.estado === "senado" ? " · Reservado" : ""}${c.hidden ? " · Pausado" : ""}${c.vendido ? " · Vendido (no se muestra en la web)" : ""}` : "El código se asigna al guardar.";
@@ -878,9 +945,7 @@ function openEditor(c){
     `<label><input type="checkbox" value="${esc(i.id)}" ${eq.includes(i.id) ? "checked" : ""}><span>${esc(i.nombre)}</span></label>`).join("")}</div>`).join("");
   $("#e-del").hidden = !c || ed.vendido; $("#e-err").textContent = "";
   drawPhotos();
-  $("#e-docs").hidden = !c;
-  $("#e-doc-btns").innerHTML = ""; $("#e-doc-bloqueos").innerHTML = ""; $("#e-doc-list").innerHTML = "";
-  if (c) cargarDocumentos(c).catch(err => $("#e-doc-list").innerHTML = `<p class="err">${esc(err.message)}</p>`);
+  $("#e-carpeta").hidden = !c;
   vista("v-edit");
 }
 // Vuelve a la ficha de un auto (esté en la web o vendido) con los datos actualizados.
@@ -967,16 +1032,18 @@ $("#e-form").addEventListener("submit", async e => {
   try {
     const car = ed.slug ? await call("PUT", "/api/cars/" + ed.slug, body) : await call("POST", "/api/cars", body);
     toast(ed.slug ? "Guardado" : `Guardado con el código ${car.codigo}`);
-    await irA(seccionActual);
+    await irA(ed.volver || seccionActual, ed.slug);
   } catch (err) { $("#e-err").textContent = err.message; }
   btn.disabled = false; btn.textContent = "Guardar";
 });
 // Vuelve a una sección del panel (o a la ficha de un auto), con los datos actualizados.
 function irA(seccion, slug){
   if (seccion === "v-edit") return abrirAuto(slug);
-  return ({"v-inicio": abrirInicio, "v-senas": abrirSenas, "v-vendidos": abrirVendidos, "v-permutas": abrirPermutas}[seccion] || (() => loadList()))();
+  if (seccion === "v-carpeta") return abrirCarpeta(slug);
+  return ({"v-inicio": abrirInicio, "v-senas": abrirSenas, "v-docs": () => abrirDocumentacion(), "v-vendidos": () => abrirDocumentacion("vendido"), "v-permutas": abrirPermutas}[seccion] || (() => loadList()))();
 }
-const volverDeFicha = () => irA(seccionActual).catch(err => toast(err.message));
+const volverDeFicha = () => irA((ed && ed.volver) || seccionActual, ed && ed.slug).catch(err => toast(err.message));
+$("#e-carpeta").onclick = () => { if (ed && ed.slug) abrirCarpeta(ed.slug).catch(err => toast(err.message)); };
 $("#e-back").onclick = $("#e-cancel").onclick = volverDeFicha;
 $("#e-compartir").addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar-link]"); if (!b) return;
@@ -1064,7 +1131,7 @@ async function subirPapeles(files){
   } catch (err) { toast(err.message); }
   finally {
     estado.hidden = true;
-    if (ok && ed && ed.slug === slug) await cargarDocumentos([...cars, ...vendidos].find(c => c.slug === slug) || {slug});
+    if (ok && carpetaCar && carpetaCar.slug === slug) await cargarDocumentos(carpetaCar);
   }
 }
 $("#cp-elegir").onclick = () => { subirPara = null; $("#cp-file").value = ""; $("#cp-file").click(); };
@@ -1073,19 +1140,14 @@ $("#cp-list").addEventListener("click", async e => {
   const b = e.target.closest("[data-borrar-papel]"); if (!b) return;
   const a = carpetaAuto.archivos.find(x => x.id === b.dataset.borrarPapel); if (!a) return;
   if (!confirm(`¿Eliminar "${a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre}" de la carpeta?\nNo se borra del todo: queda guardado en data/privado/carpetas/, en la subcarpeta "eliminados".`)) return;
-  try { await call("DELETE", urlPapel(carpetaAuto.slug, a)); toast("Papel eliminado de la carpeta."); await cargarDocumentos([...cars, ...vendidos].find(c => c.slug === carpetaAuto.slug) || {slug: carpetaAuto.slug}); }
+  try { await call("DELETE", urlPapel(carpetaAuto.slug, a)); toast("Papel eliminado de la carpeta."); await cargarDocumentos(carpetaCar); }
   catch (err) { toast(err.message); }
 });
-// Abre la ficha de un auto directo en su carpeta.
-function verCarpeta(c){ openEditor(c); requestAnimationFrame(() => $("#e-docs").scrollIntoView({block: "start"})); }
-async function abrirCarpeta(slug){
-  await abrirAuto(slug);
-  requestAnimationFrame(() => $("#e-docs").scrollIntoView({block: "start"}));
-}
+
 const fechaAR = iso => new Date(iso).toLocaleDateString("es-AR", {timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric"});
 $("#e-doc-btns").addEventListener("click", e => {
   const b = e.target.closest("[data-nuevo-doc]"); if (!b || b.disabled) return;
-  abrirDocumento(b.dataset.nuevoDoc, [...cars, ...vendidos].find(c => c.slug === ed.slug), "v-edit").catch(err => toast(err.message));
+  abrirDocumento(b.dataset.nuevoDoc, carpetaCar, "v-carpeta").catch(err => toast(err.message));
 });
 $("#e-doc-list").addEventListener("click", e => {
   const sf = e.target.closest("[data-subir-firmado]");
@@ -1102,7 +1164,7 @@ $("#e-doc-list").addEventListener("click", e => {
       $("#modal-anular").hidden = true;
       const extra = r.liberado ? " El auto volvió a estar disponible." : r.estadoAuto ? ` El auto volvió a la web (${r.estadoAuto === "senado" ? "señado" : "disponible"}).` : "";
       toast(`Documento anulado.${extra}`);
-      await abrirAuto(ed.slug);
+      await abrirCarpeta(carpetaCar.slug);
     } catch (err) { $("#a-err").textContent = err.message; }
   };
 });
@@ -1153,7 +1215,7 @@ async function abrirDocumento(tipoId, car, origen = "v-edit"){
   const pre = await call("GET", `/api/documentos/${tipoId}/prellenado?auto=${encodeURIComponent(car.slug)}`);
   if (pre.bloqueo) { toast(pre.bloqueo); return; }
   doc = {tipo: t, auto: car, version: 0, listo: false, origen};
-  $("#d-back").textContent = origen === "v-edit" ? "← Volver al auto" : "← Volver";
+  $("#d-back").textContent = origen === "v-edit" || origen === "v-carpeta" ? "← Volver a la carpeta" : "← Volver";
   $("#d-title").textContent = t.nombre;
   $("#d-sub").textContent = `${car.brand} ${car.model} ${car.year} · Código ${car.codigo}`;
   $("#d-auto").innerHTML = `<dt>Marca</dt><dd>${esc(car.brand)}</dd><dt>Modelo</dt><dd>${esc([car.model, car.ver].filter(Boolean).join(" "))}</dd><dt>Año</dt><dd>${car.year}</dd>` +
@@ -1366,12 +1428,12 @@ $("#d-back").onclick = $("#d-cancel").onclick = () => irA(doc.origen, doc.auto.s
 
 // Después de la venta, el auto ya está en Vendidos: se ofrecen los documentos de entrega.
 async function despuesDeVenta(slug, numero){
-  await abrirVendidos();
-  const car = vendidos.find(c => c.slug === slug);
-  if (!car) return;
-  $("#s-text").textContent = `Recibo de venta N.º ${numero} generado. El ${car.brand} ${car.model} ya no se ve en la web y pasó a Vendidos. ¿Generás ahora los documentos de entrega (declaración de indemnidad y garantía)?`;
+  await abrirCarpeta(slug);
+  const car = carpetaCar;
+  if (!car || car.slug !== slug) return;
+  $("#s-text").textContent = `Recibo de venta N.º ${numero} generado. El ${car.brand} ${car.model} ya no se ve en la web y quedó como vendido en Documentación. ¿Generás ahora los documentos de entrega (declaración de indemnidad y garantía)?`;
   $("#modal-siguiente").hidden = false;
-  $("#s-ok").onclick = () => { $("#modal-siguiente").hidden = true; abrirDocumento("entrega", car, "v-vendidos").catch(err => toast(err.message)); };
+  $("#s-ok").onclick = () => { $("#modal-siguiente").hidden = true; abrirDocumento("entrega", car, "v-carpeta").catch(err => toast(err.message)); };
   $("#s-no").onclick = () => { $("#modal-siguiente").hidden = true; };
 }
 

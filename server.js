@@ -121,6 +121,33 @@ function conPrivados(c, priv, vendido = false) {
   return { ...c, dominio: p.dominio || "", precio: p.precio || null, publicarPrecio: p.publicarPrecio !== false, entrega: p.entrega || null, garantia, vendido };
 }
 
+const SIN_PATENTE = "Cargá la patente: es obligatoria y sirve para encontrar el auto y sus papeles en Documentación.";
+
+// Documentación: cada auto (publicados, pausados y vendidos) con lo que hay en su carpeta, para buscarlo
+// por patente, auto, comprador, DNI o número de documento. Primero los publicados (en el orden de la web),
+// después los vendidos, el más reciente arriba.
+function listarDocumentacion() {
+  const priv = leerPrivados(), docs = documentos.listar("");
+  const vendidos = leerVendidos().sort((a, b) => String(b.vendidoEl || "").localeCompare(String(a.vendidoEl || "")));
+  return [...readCars().map(c => [c, false]), ...vendidos.map(c => [c, true])].map(([c, vendido]) => {
+    const propios = docs.filter(d => d.slug === c.slug), vigentes = propios.filter(d => d.estado !== "anulado");
+    const firmados = carpetas.firmados(c.slug), archivos = carpetas.listar(c.slug);
+    const compradores = [];
+    for (const d of propios) if (d.comprador && !compradores.some(x => x.dni === d.dni)) compradores.push({ nombre: d.comprador, dni: d.dni });
+    const venta = vigentes.find(d => d.tipo === "recibo-venta"), sena = vigentes.find(d => d.tipo === "recibo-sena" && d.estado === "vigente");
+    return {
+      slug: c.slug, codigo: c.codigo, brand: c.brand, model: c.model, ver: c.ver || "", year: c.year, foto: c.cover || (c.photos || [])[0] || "",
+      dominio: (priv[c.slug] || {}).dominio || "", vendido,
+      estado: vendido ? "vendido" : c.hidden ? "pausado" : c.estado === "senado" ? "senado" : "disponible",
+      venta: venta ? { numero: venta.numero, fecha: venta.fecha, comprador: venta.comprador } : null,
+      sena: sena ? { numero: sena.numero, fecha: sena.fecha, comprador: sena.comprador } : null,
+      compradores, numeros: propios.filter(d => !d.numeroInterno).map(d => d.numero),
+      documentos: vigentes.length, archivos: archivos.length,
+      faltanFirmados: vigentes.filter(d => !firmados[`${d.tipo}|${d.numero}`]).length,
+    };
+  });
+}
+
 // Seña vigente de cada auto: {slug: {numero, fecha}}.
 // Señas vigentes de autos publicados, con comprador y montos. La transferencia más cercana, primero.
 function listarSenas() {
@@ -587,6 +614,7 @@ async function api(req, res, route, url) {
     if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
     const cars = readCars(), priv = leerPrivados();
     const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
+    if (!dominio) throw httpError(400, SIN_PATENTE);
     validarDominio(dominio, null, cars, priv);
     const base = slugify(`${fields.brand} ${fields.model} ${fields.year}`) || "auto";
     let slug = base, i = 2;
@@ -623,6 +651,7 @@ async function api(req, res, route, url) {
       if (!fields.brand || !fields.model) throw httpError(400, "Completá la marca y el modelo.");
       const priv = leerPrivados();
       const dominio = normalizarDominio(body.dominio), precio = leerPrecio(body);
+      if (!vendido && !dominio) throw httpError(400, SIN_PATENTE);
       if (!vendido) validarDominio(dominio, m[1], cars, priv);
       // Con una seña vigente el auto sigue reservado: para volver a disponible hay que anular la seña.
       if (!vendido && fields.estado === "disponible" && senasVigentes()[m[1]]) fields.estado = "senado";
@@ -639,6 +668,7 @@ async function api(req, res, route, url) {
     if (method === "DELETE") {
       exigir("eliminar", "eliminar autos");
       if (vendido) throw httpError(400, "Un auto vendido no se puede eliminar: tiene sus documentos de venta.");
+      if (documentos.listar(m[1]).length) throw httpError(400, "Este auto tiene documentos generados (aunque estén anulados) y quedan en su carpeta. Si ya no se vende, pausalo.");
       if (carpetas.listar(m[1]).length) throw httpError(400, "Este auto tiene papeles en su carpeta. Si ya no se vende, pausalo; para eliminarlo, primero eliminá sus papeles.");
       const [gone] = cars.splice(idx, 1);
       const priv = leerPrivados();
@@ -658,6 +688,8 @@ async function api(req, res, route, url) {
       return { ...conPrivados({ ...v, estado: "vendido" }, priv, true), venta: venta ? { numero: venta.numero, fecha: venta.fecha, comprador: venta.comprador } : null, papeles: carpetas.listar(v.slug).length };
     }));
   }
+  // Documentación: todos los autos (publicados, pausados y vendidos) con el resumen de su carpeta.
+  if (route === "/api/documentacion" && method === "GET") return send(res, 200, listarDocumentacion());
   // Garantías vigentes, la que vence primero arriba.
   if (route === "/api/garantias" && method === "GET") return send(res, 200, listarGarantias().map(g => ({ ...g, comprador: g.comprador.nombre })));
 

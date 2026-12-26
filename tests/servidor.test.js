@@ -94,7 +94,9 @@ const sena = (slug, extra = {}) => ({ auto: slug, comprador: LUCIA, operacion: {
 const venta = (slug, comprador, extra = {}) => ({ auto: slug, comprador, operacion: { moneda: "US$", monto: "4800", observaciones: "" }, ...extra });
 
 let srv, api;
-const nuevoAuto = async (n, dominio = "") => (await api("POST", "/api/cars", { brand: "Fiat", model: "Uno " + n, ver: "1.4", year: 2010, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null, dominio })).json;
+let patentes = 0;
+const otraPatente = () => `AZ${100 + patentes++}ZZ`; // la patente es obligatoria: cada auto de prueba lleva una distinta
+const nuevoAuto = async (n, dominio = otraPatente()) => (await api("POST", "/api/cars", { brand: "Fiat", model: "Uno " + n, ver: "1.4", year: 2010, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null, dominio })).json;
 
 before(async () => {
   fs.mkdirSync(DATOS, { recursive: true }); fs.mkdirSync(IMG, { recursive: true });
@@ -138,6 +140,16 @@ test("patente: se normaliza, valida formato y no se repite entre autos activos",
   assert.equal(r.status, 400); assert.match(r.json.error, /ya está cargada en otro auto/);
   r = await api("PUT", "/api/cars/" + JOURNEY, { ...dodge, precio_moneda: "US$", precio_monto: "12900", dominio: "AC456BD" });
   assert.equal(r.status, 200, r.text);
+});
+
+test("patente: es obligatoria al cargar un auto y al editar uno publicado", async () => {
+  const datos = { brand: "Fiat", model: "Siena", ver: "1.4", year: 2011, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [], cover: null };
+  let r = await api("POST", "/api/cars", { ...datos, dominio: "" });
+  assert.equal(r.status, 400); assert.match(r.json.error, /patente: es obligatoria/);
+  r = await api("POST", "/api/cars", { ...datos, dominio: "ay 300 aa" });
+  assert.equal(r.status, 201, r.text); assert.equal(r.json.dominio, "AY300AA");
+  r = await api("PUT", "/api/cars/" + r.json.slug, { ...r.json, dominio: " " });
+  assert.equal(r.status, 400); assert.match(r.json.error, /patente: es obligatoria/);
 });
 
 test("recibo de seña: reglas de la seña, el DNI y los largos", async () => {
@@ -513,7 +525,7 @@ test("inicio: transferencias de la semana, garantías por vencer y lo que falta 
 
 test("link propio de cada auto: vista previa con foto y nombre, y el precio solo si se publica", async () => {
   const r = await api("POST", "/api/cars", { brand: "Peugeot", model: "208", ver: "1.6 Allure", year: 2019, km: 50000, fuel: "Nafta", box: "Manual", color: "", body: "",
-    hl: [], photos: [{ data: JPG }], cover: { index: 0 }, dominio: "", precio_moneda: "$", precio_monto: "9876543" });
+    hl: [], photos: [{ data: JPG }], cover: { index: 0 }, dominio: "AY100AA", precio_moneda: "$", precio_monto: "9876543" });
   assert.equal(r.status, 201, r.text);
   const car = r.json;
   const pagina = async ruta => { const x = await fetch(srv.base + ruta); return { status: x.status, html: await x.text() }; };
@@ -721,6 +733,31 @@ test("carpeta del auto: papeles y firmados se guardan en privado, se ven con ses
   assert.equal((await ver("DELETE", `/api/carpetas/${doc.slug}/${r.json.id}`)).status, 403);
 });
 
+test("documentación: todos los autos (publicados y vendidos) con el resumen de su carpeta, para buscarlos; pide sesión", async () => {
+  assert.equal((await cliente(srv.base)("GET", "/api/documentacion")).status, 401);
+  const lista = (await api("GET", "/api/documentacion")).json;
+  const publicados = (await api("GET", "/api/cars")).json, vendidos = priv("vendidos.json");
+  assert.equal(lista.length, publicados.length + vendidos.length);
+  assert.deepEqual(lista.slice(0, publicados.length).map(a => a.slug), publicados.map(c => c.slug), "primero los publicados, en el orden de la web");
+  const v = lista.find(a => a.slug === vendidos[0].slug);
+  assert.equal(v.estado, "vendido"); assert.equal(v.vendido, true); assert.ok(v.dominio, "con su patente");
+  assert.ok(v.venta && v.venta.comprador, "vendido, con el comprador");
+  assert.ok(v.numeros.includes(v.venta.numero), "se puede buscar por el número de recibo");
+  assert.ok(v.compradores.some(c => /^\d{7,8}$/.test(c.dni)), "y por el DNI del comprador");
+  assert.ok(v.documentos >= 1); assert.equal(typeof v.faltanFirmados, "number"); assert.equal(typeof v.archivos, "number");
+  assert.equal(lista.find(a => a.slug === GOL).dominio, "AB123CD");
+});
+
+test("un auto con documentos no se puede eliminar, aunque estén anulados: se pausa", async () => {
+  const c = await nuevoAuto("con-docs");
+  let r = await api("POST", "/api/documentos/recibo-sena", sena(c.slug));
+  assert.equal(r.status, 201, r.text);
+  r = await api("POST", `/api/documentos/recibo-sena/${r.json.numero}/anular`, { motivo: "Prueba de anulación", liberarAuto: true });
+  assert.equal(r.status, 200, r.text);
+  r = await api("DELETE", "/api/cars/" + c.slug);
+  assert.equal(r.status, 400); assert.match(r.json.error, /documentos generados/);
+});
+
 test("la web pública no expone patentes, compradores, autos vendidos ni precios que no se publican", async () => {
   const vendidos = priv("vendidos.json").map(v => v.slug);
   assert.ok(vendidos.length > 0);
@@ -897,7 +934,7 @@ test("WhatsApp: el panel lo configura (se acomoda el formato) y la web lo lee de
 });
 
 test("eliminar una publicación borra del todo sus fotos y sus datos privados (sin papelera); quitar una foto la borra", async () => {
-  const c = (await api("POST", "/api/cars", { brand: "Fiat", model: "Palio", ver: "1.4", year: 2012, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [{ data: JPG }, { data: PNG }], cover: null, dominio: "" })).json;
+  const c = (await api("POST", "/api/cars", { brand: "Fiat", model: "Palio", ver: "1.4", year: 2012, km: 1, fuel: "Nafta", box: "Manual", color: "", body: "", hl: [], photos: [{ data: JPG }, { data: PNG }], cover: null, dominio: "AY200AA" })).json;
   const dir = path.join(IMG, c.slug);
   assert.equal(fs.readdirSync(dir).length, 2);
   const quitada = c.photos[1];
