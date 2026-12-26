@@ -74,7 +74,9 @@ function iniciar() {
 function cliente(base) {
   let cookie = "";
   return async (method, ruta, body) => {
-    const r = await fetch(base + ruta, { method, headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    // Un Buffer se manda tal cual (los papeles de la carpeta del auto); lo demás, como JSON.
+    const raw = Buffer.isBuffer(body);
+    const r = await fetch(base + ruta, { method, headers: { ...(body ? { "Content-Type": raw ? "application/pdf" : "application/json" } : {}), ...(cookie ? { cookie } : {}) }, body: body ? (raw ? body : JSON.stringify(body)) : undefined });
     const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0];
     const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch {}
     return { status: r.status, text, json, headers: r.headers };
@@ -651,6 +653,51 @@ test("usuarios: siempre queda alguien que pueda administrar usuarios", async () 
   const sinUsuarios = admin.permisos.filter(p => p !== "usuarios");
   assert.match((await api("PUT", `/api/usuarios/${admin.id}`, { permisos: sinUsuarios })).json.error, /al menos un usuario activo con el permiso de Usuarios/);
   assert.equal((await api("GET", "/api/usuarios")).status, 200, "sigue siendo administrador");
+});
+
+test("carpeta del auto: papeles y firmados se guardan en privado, se ven con sesión y no se borran del todo", async () => {
+  const PDF = Buffer.from("%PDF-1.4\n% papel de prueba\n%%EOF\n");
+  const c = await nuevoAuto("carpeta");
+  // Un papel: título del automotor, en PDF.
+  let r = await api("POST", `/api/carpetas/${c.slug}?tipo=titulo&nombre=titulo%20escaneado&descripcion=Original`, PDF);
+  assert.equal(r.status, 201, r.text);
+  const papel = r.json;
+  assert.equal(papel.tipoNombre, "Título del automotor"); assert.equal(papel.mime, "application/pdf"); assert.equal(papel.subido.por.nombre, "Administrador");
+  assert.ok(fs.existsSync(path.join(PRIV, "carpetas", c.slug, papel.archivo)), "queda en data/privado/carpetas/<auto>/");
+  // Se ve con sesión, como PDF y con su nombre; sin sesión, no.
+  r = await api("GET", `/api/carpetas/${c.slug}/${papel.id}`);
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "application/pdf"); assert.match(r.headers.get("content-disposition"), /inline; filename="titulo escaneado\.pdf"/);
+  assert.equal(r.text, PDF.toString());
+  assert.equal((await cliente(srv.base)("GET", `/api/carpetas/${c.slug}/${papel.id}`)).status, 401);
+  assert.equal((await crudo(srv.puerto, `/data/privado/carpetas/${c.slug}/${papel.archivo}`)).status, 404);
+  // Solo PDF o fotos, y el auto tiene que existir.
+  assert.match((await api("POST", `/api/carpetas/${c.slug}?tipo=otro`, Buffer.from("<html><script>alert(1)</script>"))).json.error, /Solo se pueden guardar PDF o fotos/);
+  assert.equal((await api("POST", "/api/carpetas/no-existe-2020?tipo=otro", PDF)).status, 404);
+  // La lista del panel cuenta los papeles, y un auto con papeles no se puede eliminar.
+  assert.equal((await api("GET", "/api/cars")).json.find(x => x.slug === c.slug).papeles, 1);
+  assert.match((await api("DELETE", "/api/cars/" + c.slug)).json.error, /tiene papeles en su carpeta/);
+  // Eliminar: sale de la carpeta pero el archivo queda en eliminados/.
+  r = await api("DELETE", `/api/carpetas/${c.slug}/${papel.id}`);
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.eliminado.por.nombre, "Administrador");
+  assert.equal((await api("GET", "/api/carpetas/" + c.slug)).json.archivos.length, 0);
+  assert.ok(fs.existsSync(path.join(PRIV, "carpetas", c.slug, "eliminados", papel.archivo)));
+  assert.equal((await api("GET", `/api/carpetas/${c.slug}/${papel.id}`)).status, 404);
+  // Firmado de un documento: lo pide Inicio hasta que se sube, y solo vale un documento de ese auto.
+  const doc = (await api("GET", "/api/documentos")).json.documentos.find(d => d.estado !== "anulado" && leerCars().concat(priv("vendidos.json")).some(x => x.slug === d.slug));
+  assert.ok(doc, "hay un documento vigente");
+  const falta = () => (api("GET", "/api/inicio")).then(x => x.json.sinFirmar.some(f => f.slug === doc.slug && f.documento.includes(doc.nombre)));
+  assert.ok(await falta(), "Inicio avisa que falta el firmado");
+  assert.match((await api("POST", `/api/carpetas/${c.slug}?doc_tipo=${doc.tipo}&doc_numero=${doc.numero}`, PDF)).json.error, /no es de este auto/);
+  r = await api("POST", `/api/carpetas/${doc.slug}?doc_tipo=${doc.tipo}&doc_numero=${doc.numero}`, PDF);
+  assert.equal(r.status, 201, r.text); assert.equal(r.json.tipo, "firmado"); assert.equal(r.json.documento.numero, doc.numero);
+  assert.ok(!(await falta()), "con el firmado ya no lo pide");
+  // Ver es para todos; subir y eliminar piden el permiso de Documentos.
+  assert.equal((await api("POST", "/api/usuarios", { nombre: "Solo Ver", usuario: "solo.ver", clave: "clave-segura-2", permisos: [] })).status, 201);
+  const ver = cliente(srv.base);
+  assert.equal((await ver("POST", "/api/login", { user: "solo.ver", pass: "clave-segura-2" })).status, 200);
+  assert.equal((await ver("GET", "/api/carpetas/" + doc.slug)).status, 200);
+  assert.equal((await ver("POST", `/api/carpetas/${doc.slug}?tipo=otro`, PDF)).status, 403);
+  assert.equal((await ver("DELETE", `/api/carpetas/${doc.slug}/${r.json.id}`)).status, 403);
 });
 
 test("la web pública no expone patentes, compradores, autos vendidos ni precios que no se publican", async () => {

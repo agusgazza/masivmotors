@@ -18,6 +18,7 @@ const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
 const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
 const { crearCredito } = require("./lib/credito");
+const { crearCarpetas, TIPOS_PAPEL, MAX_ARCHIVO } = require("./lib/carpetas");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
 const EQUIPAMIENTO = require("./data/equipamiento");
 const EQ_IDS = EQUIPAMIENTO.flatMap(g => g.items.map(i => i.id));
@@ -63,6 +64,8 @@ const usuarios = crearUsuarios({ almacen, inicial: { usuario: ADMIN_USER, clave:
 const credito = crearCredito(arg("bcra") || process.env.MASIV_BCRA_URL ? { base: arg("bcra") || process.env.MASIV_BCRA_URL } : {});
 // Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
 const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas") });
+// Carpeta de cada auto: papeles escaneados y copias firmadas de los documentos.
+const carpetas = crearCarpetas(path.join(DATA_DIR, "privado", "carpetas"));
 const MAX_PERMUTA = 60 * 1024 * 1024;
 const envios = new Map(); // ip -> horarios de las últimas consultas de permuta
 // `autosParaDocumentos` (más abajo) es lo que los documentos pueden hacer con los autos: buscarlos,
@@ -170,6 +173,11 @@ function resumenDelDia() {
     if (!(c.eq || []).length) falta.push("equipamiento");
     return falta.length ? { slug: c.slug, codigo: c.codigo, auto: descripcion(c), falta } : null;
   }).filter(Boolean);
+  // Documentos generados (no anulados) que todavía no tienen su copia firmada en la carpeta del auto.
+  const autos = new Map([...cars, ...vendidos].map(c => [c.slug, c])), firmadosDe = new Map();
+  const firmadosAuto = slug => { if (!firmadosDe.has(slug)) firmadosDe.set(slug, carpetas.firmados(slug)); return firmadosDe.get(slug); };
+  const sinFirmar = documentos.listar("").filter(d => d.estado !== "anulado" && autos.has(d.slug) && !firmadosAuto(d.slug)[`${d.tipo}|${d.numero}`])
+    .map(d => ({ slug: d.slug, codigo: autos.get(d.slug).codigo, auto: descripcion(autos.get(d.slug)), documento: d.numeroInterno ? d.nombre : `${d.nombre} N.º ${d.numero}` }));
   const sinEntrega = vendidos.filter(v => !(priv[v.slug] || {}).entrega)
     .map(v => ({ slug: v.slug, codigo: v.codigo, auto: descripcion(v), vendidoEl: v.vendidoEl, car: conPrivados({ ...v, estado: "vendido" }, priv, true) }));
   return {
@@ -179,7 +187,7 @@ function resumenDelDia() {
     totalSenas: senas.length,
     garantias, garantiasPorVencer: garantias.filter(g => g.hasta <= en15).length,
     permutasNuevas: { total: nuevas.length, ultimas: nuevas.slice(0, 3).map(p => ({ id: p.id, codigo: p.codigo || p.id.slice(-6).toUpperCase(), auto: `${p.vehiculo.marca} ${p.vehiculo.modelo} ${p.vehiculo.anio}`, creado: p.creado })) },
-    incompletos, sinEntrega,
+    incompletos, sinEntrega, sinFirmar,
     numeros: {
       publicados: cars.filter(c => !c.hidden).length,
       reservados: cars.filter(c => c.estado === "senado").length,
@@ -364,6 +372,29 @@ function send(res, status, data, headers = {}) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers });
   res.end(body);
 }
+// Un archivo tal cual (sin JSON): los papeles de la carpeta del auto.
+function readRaw(req, max) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on("data", c => {
+      size += c.length;
+      if (size > max) { reject(httpError(413, `El archivo pesa más de ${Math.round(max / 1024 / 1024)} MB. Escanealo con menos resolución o en blanco y negro.`)); req.destroy(); }
+      else chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+// Muestra un papel de la carpeta en el navegador (o lo descarga), con su nombre.
+function sendPapel(res, papel, ruta, descargar) {
+  const nombre = (papel.nombre || "papel").replace(/[\\/:*?"<>|]+/g, " ").trim() + path.extname(papel.archivo);
+  const ascii = nombre.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/"/g, "") || "papel" + path.extname(papel.archivo);
+  send(res, 200, fs.readFileSync(ruta), {
+    "Content-Type": papel.mime,
+    "Content-Disposition": `${descargar ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(nombre)}`,
+    "Cache-Control": "private, no-store",
+  });
+}
 function readJson(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     if (!/^application\/json/i.test(req.headers["content-type"] || "")) return reject(httpError(415, "Se esperaba JSON."));
@@ -528,7 +559,7 @@ async function api(req, res, route, url) {
   // ── Publicaciones ──
   if (route === "/api/cars" && method === "GET") {
     const priv = leerPrivados(), senas = senasVigentes();
-    return send(res, 200, readCars().map(c => ({ ...conPrivados(c, priv), sena: senas[c.slug] || null })));
+    return send(res, 200, readCars().map(c => ({ ...conPrivados(c, priv), sena: senas[c.slug] || null, papeles: carpetas.listar(c.slug).length })));
   }
 
   // Pausar o volver a publicar un auto (sigue en el panel; solo deja de verse en la web).
@@ -608,6 +639,7 @@ async function api(req, res, route, url) {
     if (method === "DELETE") {
       exigir("eliminar", "eliminar autos");
       if (vendido) throw httpError(400, "Un auto vendido no se puede eliminar: tiene sus documentos de venta.");
+      if (carpetas.listar(m[1]).length) throw httpError(400, "Este auto tiene papeles en su carpeta. Si ya no se vende, pausalo; para eliminarlo, primero eliminá sus papeles.");
       const [gone] = cars.splice(idx, 1);
       const priv = leerPrivados();
       delete priv[gone.slug];
@@ -623,7 +655,7 @@ async function api(req, res, route, url) {
     const priv = leerPrivados(), docs = documentos.listar("");
     return send(res, 200, leerVendidos().map(v => {
       const venta = docs.find(d => d.slug === v.slug && d.tipo === "recibo-venta" && d.estado === "vigente");
-      return { ...conPrivados({ ...v, estado: "vendido" }, priv, true), venta: venta ? { numero: venta.numero, fecha: venta.fecha, comprador: venta.comprador } : null };
+      return { ...conPrivados({ ...v, estado: "vendido" }, priv, true), venta: venta ? { numero: venta.numero, fecha: venta.fecha, comprador: venta.comprador } : null, papeles: carpetas.listar(v.slug).length };
     }));
   }
   // Garantías vigentes, la que vence primero arriba.
@@ -664,6 +696,30 @@ async function api(req, res, route, url) {
   // ── Compradores ──
   const mc = /^\/api\/compradores\/(\d{7,8})$/.exec(route);
   if (mc && method === "GET") return send(res, 200, { comprador: documentos.comprador(mc[1]) });
+
+  // ── Carpeta del auto: papeles escaneados y copias firmadas (data/privado/carpetas/) ──
+  const mcp = /^\/api\/carpetas\/([a-z0-9-]+)(?:\/([a-z0-9]+))?$/.exec(route);
+  if (mcp) {
+    const [, slug, id] = mcp;
+    if (!readCars().some(c => c.slug === slug) && !leerVendidos().some(v => v.slug === slug)) throw httpError(404, "Ese auto no existe.");
+    const quien = { id: yo.id, nombre: yo.nombre };
+    if (!id && method === "GET") return send(res, 200, { archivos: carpetas.listar(slug), tipos: TIPOS_PAPEL, maximoMB: MAX_ARCHIVO / 1024 / 1024 });
+    if (!id && method === "POST") {
+      exigir("documentos", "subir papeles a la carpeta del auto");
+      const q = url.searchParams;
+      let documento = null;
+      if (q.get("doc_tipo") || q.get("doc_numero")) {
+        const d = documentos.listar(slug).find(x => x.tipo === q.get("doc_tipo") && x.numero === q.get("doc_numero"));
+        if (!d) throw httpError(400, "Ese documento no es de este auto.");
+        documento = { tipo: d.tipo, numero: d.numero, nombre: d.nombre };
+      }
+      const buf = await readRaw(req, MAX_ARCHIVO);
+      return send(res, 201, carpetas.agregar(slug, buf, { tipo: q.get("tipo"), nombre: q.get("nombre"), descripcion: q.get("descripcion"), documento, por: quien }));
+    }
+    if (id && method === "GET") { const { papel, ruta } = carpetas.obtener(slug, id); return sendPapel(res, papel, ruta, url.searchParams.get("descargar") === "1"); }
+    if (id && method === "DELETE") { exigir("documentos", "eliminar papeles de la carpeta del auto"); return send(res, 200, carpetas.eliminar(slug, id, quien)); }
+    throw httpError(405, "Método no permitido.");
+  }
 
   // ── Documentos (las reglas de cada uno están en lib/tipos/) ──
   if (route === "/api/documentos/tipos" && method === "GET") return send(res, 200, documentos.describir());

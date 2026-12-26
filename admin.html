@@ -102,6 +102,19 @@ ul.err{padding-left:1.2em}
 .doc p{margin:0;color:var(--mute);font-size:.88rem}
 .doc strong{font-variant-numeric:tabular-nums}
 .doc.anulado{opacity:.7}
+/* carpeta del auto */
+.docs h3{font-family:var(--display);font-stretch:115%;text-transform:uppercase;font-weight:800;font-size:.85rem;letter-spacing:.06em;margin:26px 0 2px;color:var(--mute)}
+.firma{font-size:.84rem;margin-top:4px}
+.firma.ok{color:#4cc274}.firma.falta{color:var(--amber)}
+.cp-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:14px;background:var(--panel);border:1px dashed var(--line);padding:12px 14px}
+.cp-form label{flex:1 1 200px;margin:0}
+.cp-form label.corto{flex:0 1 260px}
+.papel{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px 14px;margin-top:8px}
+.papel .ico{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);font-size:.68rem;font-weight:800;letter-spacing:.06em;color:var(--mute);overflow:hidden}
+.papel .ico img{width:100%;height:100%;object-fit:cover}
+.papel p{margin:2px 0 0;color:var(--mute);font-size:.85rem}
+@media (max-width:640px){.papel{grid-template-columns:44px minmax(0,1fr)}.papel>.row{grid-column:1/-1}}
+.cp-subiendo{color:var(--amber);font-size:.9rem;margin:8px 0 0}
 @media (max-width:640px){.doc{grid-template-columns:1fr}}
 
 /* generar documento */
@@ -376,9 +389,21 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
     </form>
 
     <section class="docs" id="e-docs" hidden>
-      <div class="row" style="justify-content:space-between"><div><h2>Documentos</h2><p class="hint">Se generan con los datos guardados del auto: si cambiaste algo arriba, guardá primero.</p></div><div class="row" id="e-doc-btns"></div></div>
+      <h2>Carpeta del auto</h2>
+      <p class="hint">Los documentos que genera el panel, sus copias firmadas y los papeles del auto (título, cédula, 08…). Todo queda en esta PC, en <code>data/privado/carpetas/</code>.</p>
+      <div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3>Documentos de la agencia</h3><p class="hint">Se generan con los datos guardados del auto: si cambiaste algo arriba, guardá primero. Una vez firmados, escanealos y subí el firmado.</p></div><div class="row" id="e-doc-btns"></div></div>
       <div class="bloqueos" id="e-doc-bloqueos"></div>
       <div id="e-doc-list"></div>
+      <h3>Papeles del auto</h3>
+      <p class="hint" id="cp-ayuda">Escaneá los papeles o sacales una foto con el celular. PDF o fotos, hasta 25 MB cada uno.</p>
+      <form class="cp-form" id="cp-form" data-permiso="documentos" novalidate autocomplete="off">
+        <label class="corto"><b>Qué es</b><select id="cp-tipo"></select></label>
+        <label><b>Detalle (opcional)</b><input id="cp-desc" maxlength="200" placeholder="Ej.: 08 firmado por el titular anterior"></label>
+        <button class="btn" type="button" id="cp-elegir">Subir archivos…</button>
+      </form>
+      <p class="cp-subiendo" id="cp-estado" hidden></p>
+      <div id="cp-list"></div>
+      <input type="file" id="cp-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
     </section>
   </div>
 
@@ -550,6 +575,7 @@ async function loadList(mostrar = true){
           : `<button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-sena" data-i="${i}">Recibo de seña</button>`}
         <button class="btn sm" data-act="doc" data-permiso="documentos" data-tipo="recibo-venta" data-i="${i}">Recibo de venta</button>
         <button class="btn ghost sm" data-act="visible" data-permiso="publicaciones" data-i="${i}">${c.hidden ? "Volver a publicar" : "Pausar"}</button>
+        <button class="btn ghost sm" data-act="carpeta" data-i="${i}">Carpeta${c.papeles ? ` (${c.papeles})` : ""}</button>
         <button class="btn ghost sm" data-act="edit" data-i="${i}">Editar</button>
         <button class="btn danger sm" data-act="del" data-permiso="eliminar" data-i="${i}">Eliminar</button>
       </div>
@@ -561,6 +587,7 @@ $("#list").addEventListener("click", async e => {
   const i = +b.dataset.i, c = cars[i], act = b.dataset.act;
   try {
     if (act === "edit") openEditor(c);
+    if (act === "carpeta") verCarpeta(c);
     if (act === "del") askDelete(c);
     if (act === "doc") await abrirDocumento(b.dataset.tipo, c, "v-list");
     if (act === "visible") {
@@ -682,14 +709,14 @@ async function abrirVendidos(){
         ${c.venta ? `<a class="btn ghost sm" href="/api/documentos/recibo-venta/${esc(c.venta.numero)}?imprimir=1" target="_blank">Ver recibo de venta</a>` : ""}
         ${c.entrega ? `<a class="btn ghost sm" href="/api/documentos/entrega/${esc(c.entrega.documento)}?imprimir=1" target="_blank">Ver documentos de entrega</a>`
           : c.venta ? `<button class="btn sm" data-permiso="documentos" data-vend-entrega="${i}">Documentos de entrega</button>` : ""}
-        <button class="btn ghost sm" data-vend="${i}">Abrir</button>
+        <button class="btn ghost sm" data-vend="${i}">Carpeta${c.papeles ? ` (${c.papeles})` : ""}</button>
       </div>
     </div>`).join("") : '<p class="hint">Todavía no hay autos vendidos.</p>';
   ed = null; vista("v-vendidos");
 }
 $("#vend-list").addEventListener("click", e => {
   const b = e.target.closest("[data-vend]"), en = e.target.closest("[data-vend-entrega]");
-  if (b) openEditor(vendidos[+b.dataset.vend]);
+  if (b) verCarpeta(vendidos[+b.dataset.vend]);
   if (en) abrirDocumento("entrega", vendidos[+en.dataset.vendEntrega], "v-vendidos").catch(err => toast(err.message));
 });
 
@@ -712,7 +739,7 @@ async function abrirSenas(){
         ${s.transferencia ? botonWhatsapp(s.comprador.telefono, msgTransferencia(s, hoy)) : ""}
         <button class="btn sm" data-permiso="documentos" data-sena-venta="${i}">Recibo de venta</button>
         <a class="btn ghost sm" href="/api/documentos/recibo-sena/${esc(s.numero)}?imprimir=1" target="_blank">Ver seña</a>
-        <button class="btn ghost sm" data-sena-auto="${i}">Abrir</button>
+        <button class="btn ghost sm" data-sena-auto="${i}">Carpeta</button>
       </div>
     </div>`; }).join("") : '<p class="hint">No hay señas vigentes. Cuando generes un recibo de seña, el auto aparece acá.</p>';
   ed = null; vista("v-senas");
@@ -720,7 +747,7 @@ async function abrirSenas(){
 $("#senas-list").addEventListener("click", e => {
   const v = e.target.closest("[data-sena-venta]"), a = e.target.closest("[data-sena-auto]");
   if (v) abrirDocumento("recibo-venta", senas[+v.dataset.senaVenta].auto, "v-senas").catch(err => toast(err.message));
-  if (a) { seccionActual = "v-senas"; openEditor(senas[+a.dataset.senaAuto].auto); }
+  if (a) { seccionActual = "v-senas"; verCarpeta(senas[+a.dataset.senaAuto].auto); }
 });
 
 // ── inicio: el resumen del día ──
@@ -792,6 +819,8 @@ async function abrirInicio(){
   const falta = [
     ...r.sinEntrega.map((v, i) => `<div class="ini-item"><p>${autoLink(v.slug, v.auto)} <span class="hint">vendido</span></p><p class="quien">Faltan los documentos de entrega.</p>
       <div class="row"><button class="btn ghost sm" type="button" data-permiso="documentos" data-ini-entrega="${i}">Documentos de entrega</button></div></div>`),
+    ...(r.sinFirmar || []).map(f => `<div class="ini-item"><p>${autoLink(f.slug, f.auto)} <span class="hint">código ${f.codigo}</span></p><p class="quien">Falta subir el firmado: ${esc(f.documento)}.</p>
+      <div class="row"><button class="btn ghost sm" type="button" data-ini-carpeta="${esc(f.slug)}">Abrir carpeta</button></div></div>`),
     ...r.incompletos.map(c => `<div class="ini-item"><p>${autoLink(c.slug, c.auto)} <span class="hint">código ${c.codigo}</span></p><p class="quien">Falta: ${esc(c.falta.join(", "))}.</p></div>`),
   ];
   const bloqueFalta = tarjeta("Para completar", falta.length || "",
@@ -805,6 +834,8 @@ $("#v-inicio").addEventListener("click", e => {
   const venta = e.target.closest("[data-ini-venta]"), entrega = e.target.closest("[data-ini-entrega]");
   if (ir) { e.preventDefault(); irA(ir.dataset.iniIr).catch(err => toast(err.message)); }
   if (auto) { e.preventDefault(); abrirAuto(auto.dataset.iniAuto).catch(err => toast(err.message)); }
+  const carp = e.target.closest("[data-ini-carpeta]");
+  if (carp) abrirCarpeta(carp.dataset.iniCarpeta).catch(err => toast(err.message));
   if (venta) abrirDocumento("recibo-venta", inicio.transferencias[+venta.dataset.iniVenta].auto, "v-inicio").catch(err => toast(err.message));
   if (entrega) abrirDocumento("entrega", inicio.sinEntrega[+entrega.dataset.iniEntrega].car, "v-inicio").catch(err => toast(err.message));
 });
@@ -959,10 +990,17 @@ $("#new").onclick = () => openEditor(null);
 const ESTADO_DOC = {vigente: '<span class="tag">Vigente</span>', anulado: '<span class="tag rojo">Anulado</span>', aplicada: '<span class="tag gris">Aplicada</span>'};
 async function cargarDocumentos(c){
   await cargarTipos();
-  const {documentos: docs, acciones} = await call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug));
+  const [{documentos: docs, acciones}, carpeta] = await Promise.all([
+    call("GET", "/api/documentos?auto=" + encodeURIComponent(c.slug)),
+    call("GET", "/api/carpetas/" + encodeURIComponent(c.slug)),
+  ]);
+  carpetaAuto = {slug: c.slug, ...carpeta};
+  const firmado = d => carpeta.archivos.find(a => a.documento && a.documento.tipo === d.tipo && a.documento.numero === d.numero);
   $("#e-doc-btns").innerHTML = acciones.map(a => `<button class="btn sm" type="button" data-permiso="documentos" data-nuevo-doc="${esc(a.tipo)}" ${a.bloqueo ? "disabled" : ""}>Generar ${esc(a.nombre.toLowerCase())}</button>`).join("");
   $("#e-doc-bloqueos").innerHTML = acciones.filter(a => a.bloqueo).map(a => `<p>${esc(a.nombre)}: ${esc(a.bloqueo)}</p>`).join("");
-  $("#e-doc-list").innerHTML = docs.length ? docs.map(d => `
+  $("#e-doc-list").innerHTML = docs.length ? docs.map(d => {
+    const f = d.estado === "anulado" ? null : firmado(d);
+    return `
     <div class="doc ${d.estado === "anulado" ? "anulado" : ""}">
       <div>
         <strong>${esc(d.nombre)} ${d.numeroInterno ? `<span class="hint">(N.º interno ${esc(d.numero)})</span>` : `N.º ${esc(d.numero)}`}</strong>${ESTADO_DOC[d.estado] || ""}
@@ -970,18 +1008,88 @@ async function cargarDocumentos(c){
         ${d.aplicadaEn ? `<p>Aplicada al recibo de venta N.º ${esc(d.aplicadaEn.numero)}.</p>` : ""}
         ${d.creadoPor ? `<p>Generado por ${esc(d.creadoPor.nombre)}.</p>` : ""}
         ${d.anulacion ? `<p>Anulado el ${fechaCorta(d.anulacion.fecha)}${d.anulacion.por ? ` por ${esc(d.anulacion.por.nombre)}` : ""}: ${esc(d.anulacion.motivo)}</p>` : ""}
+        ${d.estado === "anulado" ? "" : f ? `<p class="firma ok">✓ Firmado guardado el ${fechaAR(f.subido.fecha)}${f.subido.por ? ` por ${esc(f.subido.por.nombre)}` : ""}.</p>`
+          : `<p class="firma falta">Falta subir el firmado.</p>`}
       </div>
       <div class="row">
         <a class="btn ghost sm" href="/api/documentos/${esc(d.tipo)}/${esc(d.numero)}?imprimir=1" target="_blank">Ver / imprimir</a>
+        ${d.estado === "anulado" ? "" : f ? `<a class="btn ghost sm" href="${urlPapel(c.slug, f)}" target="_blank">Ver firmado</a>`
+          : `<button class="btn sm" type="button" data-permiso="documentos" data-subir-firmado="${esc(d.tipo)}|${esc(d.numero)}">Subir firmado</button>`}
         ${d.estado === "anulado" ? "" : `<button class="btn danger sm" type="button" data-permiso="anular" data-anular="${esc(d.tipo)}|${esc(d.numero)}">Anular</button>`}
       </div>
-    </div>`).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
+    </div>`; }).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
+  if (!$("#cp-tipo").options.length) $("#cp-tipo").innerHTML = carpeta.tipos.filter(t => t.id !== "firmado").map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join("");
+  pintarPapeles();
 }
+
+// ── carpeta del auto: papeles escaneados y copias firmadas ──
+let carpetaAuto = null, subirPara = null;
+const urlPapel = (slug, a, descargar) => `/api/carpetas/${encodeURIComponent(slug)}/${a.id}${descargar ? "?descargar=1" : ""}`;
+const pesoTxt = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+function pintarPapeles(){
+  const {slug, archivos} = carpetaAuto;
+  $("#cp-list").innerHTML = archivos.length ? archivos.map(a => `
+    <div class="papel">
+      <div class="ico">${a.mime === "application/pdf" ? "PDF" : `<img src="${urlPapel(slug, a)}" alt="" loading="lazy">`}</div>
+      <div><b>${esc(a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre)}</b>${a.descripcion ? ` · ${esc(a.descripcion)}` : ""}
+        <p>${esc(a.nombre)} · ${pesoTxt(a.tamano)} · subido el ${fechaAR(a.subido.fecha)}${a.subido.por ? ` por ${esc(a.subido.por.nombre)}` : ""}</p></div>
+      <div class="row">
+        <a class="btn ghost sm" href="${urlPapel(slug, a)}" target="_blank">Ver</a>
+        <a class="btn ghost sm" href="${urlPapel(slug, a, true)}">Descargar</a>
+        <button class="btn danger sm" type="button" data-permiso="documentos" data-borrar-papel="${esc(a.id)}">Eliminar</button>
+      </div>
+    </div>`).join("") : '<p class="hint">Todavía no hay papeles guardados para este auto.</p>';
+}
+// Sube los archivos de a uno (cada uno es un papel de la carpeta).
+async function subirPapeles(files){
+  const para = subirPara; subirPara = null;
+  if (!files.length || !carpetaAuto) return;
+  const slug = carpetaAuto.slug, estado = $("#cp-estado");
+  let ok = 0;
+  try {
+    for (const [i, f] of [...files].entries()) {
+      if (f.size > carpetaAuto.maximoMB * 1048576) throw new Error(`"${f.name}" pesa más de ${carpetaAuto.maximoMB} MB. Escanealo con menos resolución o en blanco y negro.`);
+      estado.hidden = false; estado.textContent = `Subiendo ${files.length > 1 ? `${i + 1} de ${files.length}` : `"${f.name}"`}…`;
+      const q = new URLSearchParams({nombre: f.name.replace(/\.[^.]+$/, "")});
+      if (para) { q.set("tipo", "firmado"); q.set("doc_tipo", para.tipo); q.set("doc_numero", para.numero); }
+      else { q.set("tipo", $("#cp-tipo").value); q.set("descripcion", $("#cp-desc").value); }
+      const r = await fetch(`/api/carpetas/${encodeURIComponent(slug)}?${q}`, {method: "POST", headers: {"Content-Type": f.type || "application/octet-stream"}, body: f});
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 401) { location.reload(); return; }
+      if (!r.ok) throw new Error(data.error || "No se pudo subir el archivo.");
+      ok++;
+    }
+    if (!para) $("#cp-desc").value = "";
+    toast(para ? "Firmado guardado en la carpeta del auto." : ok === 1 ? "Papel guardado en la carpeta del auto." : `${ok} papeles guardados en la carpeta del auto.`);
+  } catch (err) { toast(err.message); }
+  finally {
+    estado.hidden = true;
+    if (ok && ed && ed.slug === slug) await cargarDocumentos([...cars, ...vendidos].find(c => c.slug === slug) || {slug});
+  }
+}
+$("#cp-elegir").onclick = () => { subirPara = null; $("#cp-file").value = ""; $("#cp-file").click(); };
+$("#cp-file").addEventListener("change", e => subirPapeles(e.target.files));
+$("#cp-list").addEventListener("click", async e => {
+  const b = e.target.closest("[data-borrar-papel]"); if (!b) return;
+  const a = carpetaAuto.archivos.find(x => x.id === b.dataset.borrarPapel); if (!a) return;
+  if (!confirm(`¿Eliminar "${a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre}" de la carpeta?\nNo se borra del todo: queda guardado en data/privado/carpetas/, en la subcarpeta "eliminados".`)) return;
+  try { await call("DELETE", urlPapel(carpetaAuto.slug, a)); toast("Papel eliminado de la carpeta."); await cargarDocumentos([...cars, ...vendidos].find(c => c.slug === carpetaAuto.slug) || {slug: carpetaAuto.slug}); }
+  catch (err) { toast(err.message); }
+});
+// Abre la ficha de un auto directo en su carpeta.
+function verCarpeta(c){ openEditor(c); requestAnimationFrame(() => $("#e-docs").scrollIntoView({block: "start"})); }
+async function abrirCarpeta(slug){
+  await abrirAuto(slug);
+  requestAnimationFrame(() => $("#e-docs").scrollIntoView({block: "start"}));
+}
+const fechaAR = iso => new Date(iso).toLocaleDateString("es-AR", {timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric"});
 $("#e-doc-btns").addEventListener("click", e => {
   const b = e.target.closest("[data-nuevo-doc]"); if (!b || b.disabled) return;
   abrirDocumento(b.dataset.nuevoDoc, [...cars, ...vendidos].find(c => c.slug === ed.slug), "v-edit").catch(err => toast(err.message));
 });
 $("#e-doc-list").addEventListener("click", e => {
+  const sf = e.target.closest("[data-subir-firmado]");
+  if (sf) { const [tipo, numero] = sf.dataset.subirFirmado.split("|"); subirPara = {tipo, numero}; $("#cp-file").value = ""; $("#cp-file").click(); return; }
   const b = e.target.closest("[data-anular]"); if (!b) return;
   const [tipo, numero] = b.dataset.anular.split("|"), t = tiposDoc.tipos.find(x => x.id === tipo);
   $("#a-title").textContent = `Anular ${t ? t.nombre.toLowerCase() : "documento"}${t && t.numeroInterno ? "" : " N.º " + numero}`;

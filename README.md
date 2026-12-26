@@ -67,6 +67,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | --- | --- |
 | `autos.json` | Patente, precio (y si se muestra en la web) y entrega (fecha y vencimiento de la garantía) de cada auto. |
 | `permutas/` | Consultas de permuta de la web: datos y fotos del auto (las anteriores al cambio, también nombre y teléfono). |
+| `carpetas/` | La carpeta de cada auto: papeles escaneados (título, cédula, 08…) y copias firmadas de los documentos. Una subcarpeta por auto, con un `indice.json`; lo eliminado queda en `eliminados/`. |
 | `vendidos.json` | Los autos vendidos, que salen de `data/cars.js` y de la web. |
 | `compradores.json` | Compradores (DNI, nombre, teléfono, domicilio, localidad, provincia). |
 | `documentos/<tipo>/` | Cada documento generado (seña, venta, entrega): sus datos y el HTML completo, para reimprimirlo idéntico. |
@@ -142,6 +143,18 @@ node herramientas/actualizar-localidades.js
 - la seña (si no está aplicada a una venta): se puede volver a poner el auto como disponible.
 
 Cada documento tiene su numeración propia (la entrega, una interna que no se imprime). Los datos de la empresa, los dos logos y el próximo número de cada documento se cargan en **Configuración**.
+
+### Carpeta del auto: firmados y papeles
+
+En la ficha de cada auto (y con el botón **Carpeta** de Publicaciones, Señas y Vendidos) está la **Carpeta del auto**:
+
+- **Documentos de la agencia:** los recibos y la entrega que genera el panel. Cada uno muestra si ya tiene su **copia firmada**; si no, el botón **Subir firmado** guarda el escaneo asociado a ese documento. Mientras falte, figura en **Inicio → Para completar**.
+- **Papeles del auto:** título, cédula, 08, verificación policial, informe de dominio, libre deuda, VTV, seguro, DNI del titular u otro. Se elige qué es, se puede agregar un detalle y se suben uno o varios archivos.
+- **Formatos:** PDF o fotos (JPG, PNG, WEBP), hasta 25 MB cada uno. Se reconocen por el contenido, no por el nombre.
+- **Ver** es para todos los usuarios; **subir y eliminar** piden el permiso de Documentos. Eliminar no borra el archivo: pasa a `eliminados/` dentro de la carpeta del auto, con quién y cuándo.
+- Un auto con papeles en su carpeta no se puede eliminar (se puede pausar). Los vendidos conservan su carpeta.
+
+Todo queda en `data/privado/carpetas/`, que no se sube a GitHub: **hay que incluirlo en las copias de seguridad** junto con el resto de `data/privado/`.
 
 ### Sumar otro documento
 
