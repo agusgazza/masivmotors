@@ -63,7 +63,8 @@ function iniciarBcra() {
 const servidores = [];
 function iniciar() {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, ["server.js", "--puerto=0", `--datos=${DATOS}`, `--img=${IMG}`, `--bcra=${bcraBase}`], { cwd: RAIZ });
+    // --movil-host: el puerto para el celular, solo en esta máquina durante las pruebas.
+    const p = spawn(process.execPath, ["server.js", "--puerto=0", `--datos=${DATOS}`, `--img=${IMG}`, `--bcra=${bcraBase}`, "--movil-host=127.0.0.1"], { cwd: RAIZ });
     servidores.push(p);
     let out = "";
     p.stdout.on("data", d => { out += d; const m = /localhost:(\d+)\//.exec(out); if (m) resolve({ base: `http://127.0.0.1:${m[1]}`, puerto: +m[1], salida: () => out }); });
@@ -731,6 +732,110 @@ test("carpeta del auto: papeles y firmados se guardan en privado, se ven con ses
   assert.equal((await ver("GET", "/api/carpetas/" + doc.slug)).status, 200);
   assert.equal((await ver("POST", `/api/carpetas/${doc.slug}?tipo=otro`, PDF)).status, 403);
   assert.equal((await ver("DELETE", `/api/carpetas/${doc.slug}/${r.json.id}`)).status, 403);
+});
+
+test("checklist de papeles: faltantes, vencimientos, corregir un papel y «no corresponde»", async () => {
+  const PDF = Buffer.from("%PDF-1.4\n% papel de prueba\n%%EOF\n");
+  const c = await nuevoAuto("checklist");
+  const hoy = ahoraArgentina().iso;
+  let ck = (await api("GET", "/api/carpetas/" + c.slug)).json.checklist;
+  assert.deepEqual(ck.items.map(i => i.tipo), ["titulo", "cedula", "08", "verificacion", "informe-dominio", "libre-deuda", "vtv", "dni-titular"]);
+  assert.ok(ck.items.every(i => i.estado === "falta")); assert.equal(ck.faltan.length, 8);
+  // Título: cargado. Verificación ya vencida; VTV por vencer; libre deuda vigente; informe sin fecha.
+  assert.equal((await api("POST", `/api/carpetas/${c.slug}?tipo=titulo`, PDF)).status, 201);
+  let r = await api("POST", `/api/carpetas/${c.slug}?tipo=verificacion&vence=${sumarDias(hoy, -2)}`, PDF);
+  assert.equal(r.status, 201, r.text); assert.equal(r.json.vence, sumarDias(hoy, -2));
+  await api("POST", `/api/carpetas/${c.slug}?tipo=vtv&vence=${sumarDias(hoy, 10)}`, PDF);
+  await api("POST", `/api/carpetas/${c.slug}?tipo=libre-deuda&vence=${sumarDias(hoy, 90)}`, PDF);
+  const informe = (await api("POST", `/api/carpetas/${c.slug}?tipo=informe-dominio`, PDF)).json;
+  // Un papel sin vencimiento no guarda fecha, y la fecha tiene que ser válida.
+  assert.equal((await api("POST", `/api/carpetas/${c.slug}?tipo=otro&vence=2027-01-01`, PDF)).json.vence, null);
+  assert.match((await api("POST", `/api/carpetas/${c.slug}?tipo=vtv&vence=2027-02-30`, PDF)).json.error, /fecha de vencimiento no es válida/);
+  ck = (await api("GET", "/api/carpetas/" + c.slug)).json.checklist;
+  const estado = t => ck.items.find(i => i.tipo === t);
+  assert.equal(estado("titulo").estado, "ok");
+  assert.equal(estado("verificacion").estado, "vencido");
+  assert.equal(estado("vtv").estado, "por-vencer");
+  assert.equal(estado("libre-deuda").estado, "ok");
+  assert.equal(estado("informe-dominio").estado, "ok"); assert.equal(estado("informe-dominio").sinFecha, true);
+  assert.deepEqual(ck.faltan, ["Cédula (verde o azul)", "Formulario 08", "DNI del titular"]);
+  assert.equal(ck.vencidos, 1); assert.equal(ck.porVencer, 1);
+  // Una verificación nueva (renovada) deja de estar vencida: vale la que vence más tarde.
+  await api("POST", `/api/carpetas/${c.slug}?tipo=verificacion&vence=${sumarDias(hoy, 120)}`, PDF);
+  assert.equal((await api("GET", "/api/carpetas/" + c.slug)).json.checklist.items.find(i => i.tipo === "verificacion").estado, "ok");
+  // Corregir un papel: lo que se subió como "otro" pasa a ser la cédula; la fecha del informe se carga después.
+  const otro = (await api("POST", `/api/carpetas/${c.slug}?tipo=otro&descripcion=foto`, PDF)).json;
+  r = await api("PUT", `/api/carpetas/${c.slug}/${otro.id}`, { tipo: "cedula", descripcion: "Cédula verde" });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.tipoNombre, "Cédula (verde o azul)"); assert.equal(r.json.editado.por.nombre, "Administrador");
+  r = await api("PUT", `/api/carpetas/${c.slug}/${informe.id}`, { vence: sumarDias(hoy, 5) });
+  assert.equal(r.json.vence, sumarDias(hoy, 5)); assert.equal(r.json.tipo, "informe-dominio");
+  assert.match((await api("PUT", `/api/carpetas/${c.slug}/${informe.id}`, { tipo: "firmado" })).json.error, /Elegí qué papel es/);
+  // "No corresponde": deja de faltar, y se puede deshacer.
+  r = await api("PUT", `/api/carpetas/${c.slug}/checklist/dni-titular`, { noCorresponde: true });
+  assert.equal(r.status, 200, r.text); assert.equal(r.json.items.find(i => i.tipo === "dni-titular").estado, "no-corresponde");
+  assert.deepEqual(r.json.faltan, ["Formulario 08"]);
+  assert.equal((await api("PUT", `/api/carpetas/${c.slug}/checklist/seguro`, { noCorresponde: true })).status, 404, "solo los del checklist");
+  // Documentación e Inicio muestran los faltantes y los vencimientos (VTV e informe, por vencer).
+  const dc = (await api("GET", "/api/documentacion")).json.find(a => a.slug === c.slug);
+  assert.deepEqual(dc.papeles, { faltan: 1, vencidos: 0, porVencer: 2 });
+  const ini = (await api("GET", "/api/inicio")).json.papeles;
+  assert.deepEqual(ini.vencen.filter(v => v.slug === c.slug).map(v => [v.papel, v.estado]), [["Informe de dominio", "por-vencer"], ["VTV", "por-vencer"]]);
+  assert.ok(ini.conFaltantes >= 1);
+  r = await api("PUT", `/api/carpetas/${c.slug}/checklist/dni-titular`, { noCorresponde: false });
+  assert.equal(r.json.items.find(i => i.tipo === "dni-titular").estado, "falta");
+  // Sin el permiso de Documentos no se corrige ni se marca nada.
+  const ver = cliente(srv.base);
+  assert.equal((await ver("POST", "/api/login", { user: "solo.ver", pass: "clave-segura-2" })).status, 200);
+  assert.equal((await ver("PUT", `/api/carpetas/${c.slug}/${informe.id}`, { vence: "" })).status, 403);
+  assert.equal((await ver("PUT", `/api/carpetas/${c.slug}/checklist/08`, { noCorresponde: true })).status, 403);
+  assert.equal((await ver("POST", `/api/carpetas/${c.slug}/movil`, {})).status, 403);
+});
+
+test("subir desde el celular: link de 30 minutos, solo para subir papeles a ese auto", async () => {
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("foto de prueba")]);
+  const c = await nuevoAuto("celular");
+  assert.equal((await cliente(srv.base)("POST", `/api/carpetas/${c.slug}/movil`, {})).status, 401);
+  let r = await api("POST", `/api/carpetas/${c.slug}/movil`, {});
+  if (r.status === 503) return; // la PC de pruebas no tiene red: no hay dirección para el celular
+  assert.equal(r.status, 201, r.text);
+  const { token, puerto, url } = r.json;
+  assert.match(token, /^[a-f0-9]{32}$/); assert.ok(url.endsWith("/m/" + token)); assert.match(r.json.svg, /^<svg /);
+  assert.ok(Date.parse(r.json.vence) - Date.now() > 29 * 60 * 1000);
+  const cel = (ruta, opciones) => fetch(`http://127.0.0.1:${puerto}${ruta}`, opciones);
+  // La página y la información del auto (sin sesión: el link es la llave).
+  let p = await cel("/m/" + token);
+  assert.equal(p.status, 200); assert.match(p.headers.get("content-security-policy"), /script-src 'nonce-/);
+  assert.match(await p.text(), /Subir papeles/);
+  p = await cel("/api/movil/" + token);
+  const info = await p.json();
+  assert.equal(info.auto, "Fiat Uno celular 1.4 2010"); assert.ok(info.dominio);
+  assert.ok(!info.tipos.some(t => t.id === "firmado")); assert.equal(info.checklist.length, 8);
+  // Subir: queda en la carpeta del auto, a nombre de quien generó el link.
+  p = await cel(`/api/movil/${token}?tipo=vtv&vence=2030-05-01&nombre=foto`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: JPG });
+  assert.equal(p.status, 201); const sub = await p.json();
+  assert.equal(sub.tipoNombre, "VTV"); assert.equal(sub.checklist.find(i => i.tipo === "vtv").estado, "ok");
+  const carpeta = (await api("GET", "/api/carpetas/" + c.slug)).json;
+  assert.equal(carpeta.archivos.length, 1); assert.equal(carpeta.archivos[0].subido.por.nombre, "Administrador (desde el celular)");
+  assert.equal(carpeta.archivos[0].vence, "2030-05-01");
+  // El puerto del celular no sirve nada más: ni el panel, ni la API, ni los papeles.
+  for (const ruta of ["/", "/admin", "/api/cars", "/api/session", `/api/carpetas/${c.slug}`, `/api/carpetas/${c.slug}/${carpeta.archivos[0].id}`, "/data/cars.js"])
+    assert.equal((await cel(ruta)).status, 404, ruta);
+  // Un link inventado o de otro largo no sirve.
+  assert.equal((await cel("/api/movil/" + "0".repeat(32))).status, 410);
+  assert.equal((await cel("/api/movil/" + token.slice(1))).status, 404);
+  // Desde otra página, no.
+  p = await cel(`/api/movil/${token}?tipo=otro`, { method: "POST", headers: { "Content-Type": "image/jpeg", Origin: "http://otro-sitio.com" }, body: JPG });
+  assert.equal(p.status, 403);
+  // Si el auto se elimina o el usuario pierde el permiso, el link deja de servir.
+  const ana = (await api("POST", "/api/usuarios", { nombre: "Ana Celular", usuario: "ana.cel", clave: "clave-segura-3", permisos: ["documentos"] })).json;
+  const anaApi = cliente(srv.base);
+  await anaApi("POST", "/api/login", { user: "ana.cel", pass: "clave-segura-3" });
+  const t2 = (await anaApi("POST", `/api/carpetas/${c.slug}/movil`, {})).json.token;
+  assert.equal((await cel("/api/movil/" + t2)).status, 200);
+  await api("PUT", `/api/usuarios/${ana.id}`, { permisos: [] });
+  assert.equal((await cel("/api/movil/" + t2)).status, 410);
+  // El servidor principal también atiende el link (así funciona en un hosting).
+  assert.equal((await fetch(`${srv.base}/api/movil/${token}`)).status, 200);
 });
 
 test("documentación: todos los autos (publicados y vendidos) con el resumen de su carpeta, para buscarlos; pide sesión", async () => {

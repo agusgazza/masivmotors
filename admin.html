@@ -116,15 +116,36 @@ ul.err{padding-left:1.2em}
 .docs h3{font-family:var(--display);font-stretch:115%;text-transform:uppercase;font-weight:800;font-size:.85rem;letter-spacing:.06em;margin:26px 0 2px;color:var(--mute)}
 .firma{font-size:.84rem;margin-top:4px}
 .firma.ok{color:#4cc274}.firma.falta{color:var(--amber)}
-.cp-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:14px;background:var(--panel);border:1px dashed var(--line);padding:12px 14px}
-.cp-form label{flex:1 1 200px;margin:0}
-.cp-form label.corto{flex:0 1 260px}
 .papel{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px 14px;margin-top:8px}
 .papel .ico{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);font-size:.68rem;font-weight:800;letter-spacing:.06em;color:var(--mute);overflow:hidden}
 .papel .ico img{width:100%;height:100%;object-fit:cover}
 .papel p{margin:2px 0 0;color:var(--mute);font-size:.85rem}
 @media (max-width:640px){.papel{grid-template-columns:44px minmax(0,1fr)}.papel>.row{grid-column:1/-1}}
 .cp-subiendo{color:var(--amber);font-size:.9rem;margin:8px 0 0}
+/* checklist de papeles */
+.cp-cabeza{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:26px}
+.cp-cabeza h3{margin-top:0}
+.cp-resumen{margin:8px 0 2px;font-size:.9rem;color:var(--mute)}
+.ck{background:var(--panel);border:1px solid var(--line);margin-top:8px}
+.ck.falta{border-style:dashed}
+.ck.vencido{border-color:#5a2320}.ck.por-vencer{border-color:#6b4a10}
+.ck-head{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px}
+.ck-ico{width:22px;height:22px;display:grid;place-items:center;border:1px solid var(--line);font-size:.8rem;font-weight:800;color:var(--mute)}
+.ck.ok .ck-ico{color:#4cc274;border-color:#1f5a3c}.ck.falta .ck-ico{color:var(--amber)}
+.ck.vencido .ck-ico{color:#ff6b65;border-color:#5a2320}.ck.por-vencer .ck-ico{color:var(--amber);border-color:#6b4a10}
+.ck.no-corresponde{opacity:.6}
+.ck-head p{margin:2px 0 0;color:var(--mute);font-size:.85rem}
+.ck-head .aviso{color:var(--amber)}
+.ck .papel{margin:0;border:0;border-top:1px solid var(--line);background:none;padding:8px 14px 8px 50px}
+@media (max-width:640px){.ck-head{grid-template-columns:26px minmax(0,1fr)}.ck-head>.row{grid-column:2}.ck .papel{padding-left:14px}}
+.btn.link{all:unset;cursor:pointer;color:var(--mute);font-size:.8rem;text-decoration:underline}
+/* subir desde el celular */
+.mv-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
+.mv-qr{background:#fff;padding:6px;width:200px;height:200px}
+.mv-qr svg{width:100%;height:100%;display:block}
+.mv-pasos{margin:0;padding-left:18px;display:grid;gap:8px;font-size:.92rem}
+.mv-url{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;word-break:break-all;color:var(--paper)}
+@media (max-width:560px){.mv-grid{grid-template-columns:1fr}.mv-qr{margin:0 auto}}
 @media (max-width:640px){.doc{grid-template-columns:1fr}}
 
 /* generar documento */
@@ -317,6 +338,8 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
         <option value="pausado">Pausados</option>
         <option value="vendido">Vendidos</option>
         <option value="falta">Les falta subir un firmado</option>
+        <option value="papeles">Les faltan papeles</option>
+        <option value="vencen">Papeles vencidos o por vencer</option>
       </select></label>
     </div>
     <p class="hint" id="dc-count"></p>
@@ -422,15 +445,14 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
       <div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3>Documentos de la agencia</h3><p class="hint">Se generan con los datos guardados del auto. Una vez firmados, escanealos y subí el firmado.</p></div><div class="row" id="e-doc-btns"></div></div>
       <div class="bloqueos" id="e-doc-bloqueos"></div>
       <div id="e-doc-list"></div>
-      <h3>Papeles del auto</h3>
-      <p class="hint" id="cp-ayuda">Escaneá los papeles o sacales una foto con el celular. PDF o fotos, hasta 25 MB cada uno.</p>
-      <form class="cp-form" id="cp-form" data-permiso="documentos" novalidate autocomplete="off">
-        <label class="corto"><b>Qué es</b><select id="cp-tipo"></select></label>
-        <label><b>Detalle (opcional)</b><input id="cp-desc" maxlength="200" placeholder="Ej.: 08 firmado por el titular anterior"></label>
-        <button class="btn" type="button" id="cp-elegir">Subir archivos…</button>
-      </form>
+      <div class="cp-cabeza">
+        <div><h3>Papeles del auto</h3><p class="hint" id="cp-ayuda">Sacales una foto con el celular o subí el escaneo. PDF o fotos, hasta 25 MB cada uno.</p></div>
+        <div class="row" data-permiso="documentos"><button class="btn sm" type="button" id="cp-movil">Subir desde el celular</button><button class="btn ghost sm" type="button" id="cp-elegir">Subir desde la PC…</button></div>
+      </div>
+      <p class="cp-resumen" id="cp-resumen"></p>
       <p class="cp-subiendo" id="cp-estado" hidden></p>
-      <div id="cp-list"></div>
+      <div id="cp-check"></div>
+      <div id="cp-otros-wrap" hidden><h3>Otros papeles</h3><div id="cp-list"></div></div>
       <input type="file" id="cp-file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
     </section>
   </section>
@@ -531,6 +553,36 @@ legend{font-weight:800;font-size:.72rem;letter-spacing:.12em;color:var(--amber);
   <p class="err" id="c-err"></p>
   <div class="row"><button class="btn" id="c-guardar">Guardar</button><button class="btn ghost" type="button" id="c-cancelar">Cancelar</button></div>
 </form></div>
+
+<!-- Subir un papel desde la PC, o corregir uno ya subido -->
+<div class="modal" id="modal-papel" hidden><form id="p-form" novalidate autocomplete="off">
+  <h2 id="p-titulo"></h2>
+  <label><b>Qué es</b><select id="p-tipo"></select></label>
+  <label id="p-vence-wrap"><b>Vence el</b><input type="date" id="p-vence"><span class="hint">Si figura en el papel. Avisamos en Inicio 30 días antes.</span></label>
+  <label><b>Detalle (opcional)</b><input id="p-desc" maxlength="200" placeholder="Ej.: 08 firmado por el titular anterior"></label>
+  <p class="err" id="p-err"></p>
+  <div class="row"><button class="btn" id="p-ok"></button><button class="btn ghost" type="button" id="p-no">Cancelar</button></div>
+</form></div>
+
+<!-- Subir papeles desde el celular: QR con un link de 30 minutos -->
+<div class="modal" id="modal-movil" hidden><div style="max-width:560px">
+  <h2>Subir desde el celular</h2>
+  <p class="hint" id="mv-auto"></p>
+  <div class="mv-grid">
+    <div class="mv-qr" id="mv-qr"></div>
+    <ol class="mv-pasos">
+      <li>Conectá el celular al <b>mismo Wi-Fi</b> que esta PC.</li>
+      <li>Abrí la cámara y apuntá al código.</li>
+      <li>Elegí qué papel es y sacale una foto. Aparece acá abajo y en la carpeta.</li>
+    </ol>
+  </div>
+  <p class="hint">Si el código no abre, escribí esto en el navegador del celular:<br><span class="mv-url" id="mv-url"></span></p>
+  <p class="hint" id="mv-otras" hidden></p>
+  <p class="hint" id="mv-vence"></p>
+  <p class="firma ok" id="mv-llegaron" hidden></p>
+  <p class="hint" id="mv-firewall">Si Windows pregunta si permitís que Node.js use la red, tocá «Permitir» (redes privadas).</p>
+  <div class="row"><button class="btn" id="mv-listo" type="button">Listo</button></div>
+</div></div>
 
 <div class="modal" id="modal-siguiente" hidden><div>
   <h2>Venta registrada</h2>
@@ -740,6 +792,8 @@ function pintarDocumentacion(){
     if (f === "activos" && a.vendido) return false;
     if (["senado", "pausado", "vendido"].includes(f) && a.estado !== f) return false;
     if (f === "falta" && !a.faltanFirmados) return false;
+    if (f === "papeles" && !(a.papeles && a.papeles.faltan)) return false;
+    if (f === "vencen" && !(a.papeles && (a.papeles.vencidos || a.papeles.porVencer))) return false;
     if (!q.length) return true;
     const texto = compacto([a.dominio, a.brand, a.model, a.ver, a.year, a.codigo, ...a.compradores.flatMap(c => [c.nombre, c.dni]), ...a.numeros].join(" "));
     return q.every(t => texto.includes(t));
@@ -753,9 +807,17 @@ function pintarDocumentacion(){
       <img src="${srcOf(a.slug, a.foto)}" alt="">
       <div><h2>${patenteHtml(a.dominio)}${esc(a.brand)} ${esc(a.model)} ${a.year}${ESTADO_AUTO[a.estado] || ""}</h2>
         <p>Código ${a.codigo}${a.ver ? " · " + esc(a.ver) : ""}${quien ? " · " + quien : ""}</p>
-        <p>${carpeta}${a.faltanFirmados ? ` · <span class="falta-firma">Falta subir ${a.faltanFirmados} firmado${a.faltanFirmados === 1 ? "" : "s"}</span>` : ""}</p></div>
+        <p>${carpeta}${a.faltanFirmados ? ` · <span class="falta-firma">Falta subir ${a.faltanFirmados} firmado${a.faltanFirmados === 1 ? "" : "s"}</span>` : ""}${papelesTxt(a.papeles)}</p></div>
       <div class="row"><button class="btn ghost sm" type="button">Abrir carpeta</button></div>
     </div>`; }).join("") : `<p class="hint">${docu.length ? "No hay autos que coincidan con la búsqueda." : "Todavía no hay autos cargados."}</p>`;
+}
+function papelesTxt(p){
+  if (!p) return "";
+  const out = [];
+  if (p.vencidos) out.push(`<span class="falta-firma">${p.vencidos} papel${p.vencidos === 1 ? "" : "es"} vencido${p.vencidos === 1 ? "" : "s"}</span>`);
+  if (p.porVencer) out.push(`<span style="color:var(--amber)">${p.porVencer} por vencer</span>`);
+  out.push(p.faltan ? `Faltan ${p.faltan} papel${p.faltan === 1 ? "" : "es"}` : "Papeles completos");
+  return " · " + out.join(" · ");
 }
 $("#dc-buscar").addEventListener("input", pintarDocumentacion);
 $("#dc-filtro").addEventListener("change", pintarDocumentacion);
@@ -777,7 +839,7 @@ async function abrirCarpeta(slug){
   const g = $("#k-garantia");
   g.hidden = !c.garantia; if (c.garantia) { g.textContent = textoGarantia(c.garantia); g.className = "garantia " + (c.garantia.vigente ? "vigente" : "vencida"); }
   $("#k-editar").textContent = c.vendido ? "Ver ficha del auto" : "Editar publicación";
-  $("#e-doc-btns").innerHTML = ""; $("#e-doc-bloqueos").innerHTML = ""; $("#e-doc-list").innerHTML = ""; $("#cp-list").innerHTML = "";
+  $("#e-doc-btns").innerHTML = ""; $("#e-doc-bloqueos").innerHTML = ""; $("#e-doc-list").innerHTML = ""; $("#cp-list").innerHTML = ""; $("#cp-check").innerHTML = ""; $("#cp-resumen").textContent = "";
   ed = null; vista("v-carpeta");
   try { await cargarDocumentos(c); } catch (err) { $("#e-doc-list").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
 }
@@ -893,7 +955,16 @@ async function abrirInicio(){
   const bloqueFalta = tarjeta("Para completar", falta.length || "",
     falta.slice(0, 6).join("") + (falta.length > 6 ? `<p class="ini-mas">Y ${falta.length - 6} más.</p>` : "") || '<p class="ini-vacio">Todo completo.</p>');
 
-  $("#ini-bloques").innerHTML = bloqueTransf + bloquePerm + bloqueGar + bloqueFalta;
+  // Papeles de los autos en venta: vencidos o por vencer, y cuántos autos tienen faltantes.
+  const pv = r.papeles || {vencen: [], conFaltantes: 0};
+  const pap = pv.vencen.slice(0, 6).map(v => `<div class="ini-item"><p>${autoLink(v.slug, v.auto)} ${v.estado === "vencido" ? '<span class="cuando atrasada">Vencido</span>' : cuando(v.vence, hoy).replace("Hoy", "Vence hoy")}</p>
+      <p class="quien">${esc(v.papel)} · ${v.estado === "vencido" ? "venció" : "vence"} el ${fechaCorta(v.vence)}</p></div>`).join("")
+    + (pv.vencen.length > 6 ? `<p class="ini-mas">Y ${pv.vencen.length - 6} más. <button type="button" data-ini-docs="vencen">Ver todos</button></p>` : "");
+  const faltantes = pv.conFaltantes ? `<p class="ini-mas">${pv.conFaltantes} auto${pv.conFaltantes === 1 ? "" : "s"} en venta con papeles faltantes. <button type="button" data-ini-docs="papeles">Ver cuáles</button></p>` : "";
+  const bloquePap = tarjeta("Papeles", pv.vencen.length || "",
+    (pap || '<p class="ini-vacio">No hay papeles vencidos ni por vencer en los próximos 30 días.</p>') + faltantes, pv.vencen.some(v => v.estado === "vencido"));
+
+  $("#ini-bloques").innerHTML = bloqueTransf + bloquePerm + bloqueGar + bloquePap + bloqueFalta;
   ed = null; vista("v-inicio");
 }
 $("#v-inicio").addEventListener("click", e => {
@@ -901,6 +972,8 @@ $("#v-inicio").addEventListener("click", e => {
   const venta = e.target.closest("[data-ini-venta]"), entrega = e.target.closest("[data-ini-entrega]");
   if (ir) { e.preventDefault(); irA(ir.dataset.iniIr).catch(err => toast(err.message)); }
   if (auto) { e.preventDefault(); abrirAuto(auto.dataset.iniAuto).catch(err => toast(err.message)); }
+  const docs = e.target.closest("[data-ini-docs]");
+  if (docs) { e.preventDefault(); abrirDocumentacion(docs.dataset.iniDocs).catch(err => toast(err.message)); }
   const carp = e.target.closest("[data-ini-carpeta]");
   if (carp) { e.preventDefault(); abrirCarpeta(carp.dataset.iniCarpeta).catch(err => toast(err.message)); }
   if (venta) abrirDocumento("recibo-venta", inicio.transferencias[+venta.dataset.iniVenta].auto, "v-inicio").catch(err => toast(err.message));
@@ -1080,12 +1153,12 @@ async function cargarDocumentos(c){
       </div>
       <div class="row">
         <a class="btn ghost sm" href="/api/documentos/${esc(d.tipo)}/${esc(d.numero)}?imprimir=1" target="_blank">Ver / imprimir</a>
-        ${d.estado === "anulado" ? "" : f ? `<a class="btn ghost sm" href="${urlPapel(c.slug, f)}" target="_blank">Ver firmado</a>`
+        ${d.estado === "anulado" ? "" : f ? `<a class="btn ghost sm" href="${urlPapel(c.slug, f)}" target="_blank">Ver firmado</a><button class="btn ghost sm" type="button" data-permiso="documentos" data-borrar-papel="${esc(f.id)}">Quitar firmado</button>`
           : `<button class="btn sm" type="button" data-permiso="documentos" data-subir-firmado="${esc(d.tipo)}|${esc(d.numero)}">Subir firmado</button>`}
         ${d.estado === "anulado" ? "" : `<button class="btn danger sm" type="button" data-permiso="anular" data-anular="${esc(d.tipo)}|${esc(d.numero)}">Anular</button>`}
       </div>
     </div>`; }).join("") : '<p class="hint">Todavía no hay documentos para este auto.</p>';
-  if (!$("#cp-tipo").options.length) $("#cp-tipo").innerHTML = carpeta.tipos.filter(t => t.id !== "firmado").map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join("");
+  if (!$("#p-tipo").options.length) $("#p-tipo").innerHTML = carpeta.tipos.filter(t => t.id !== "firmado").map(t => `<option value="${esc(t.id)}">${esc(t.nombre)}</option>`).join("");
   pintarPapeles();
 }
 
@@ -1093,24 +1166,96 @@ async function cargarDocumentos(c){
 let carpetaAuto = null, subirPara = null;
 const urlPapel = (slug, a, descargar) => `/api/carpetas/${encodeURIComponent(slug)}/${a.id}${descargar ? "?descargar=1" : ""}`;
 const pesoTxt = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
-function pintarPapeles(){
-  const {slug, archivos} = carpetaAuto;
-  $("#cp-list").innerHTML = archivos.length ? archivos.map(a => `
+const fechaIso = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const nombrePapel = a => a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre;
+const tipoDe = id => (carpetaAuto.tipos || []).find(t => t.id === id) || {};
+function filaPapel(slug, a, conTipo){
+  const t = tipoDe(a.tipo);
+  return `
     <div class="papel">
       <div class="ico">${a.mime === "application/pdf" ? "PDF" : `<img src="${urlPapel(slug, a)}" alt="" loading="lazy">`}</div>
-      <div><b>${esc(a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre)}</b>${a.descripcion ? ` · ${esc(a.descripcion)}` : ""}
-        <p>${esc(a.nombre)} · ${pesoTxt(a.tamano)} · subido el ${fechaAR(a.subido.fecha)}${a.subido.por ? ` por ${esc(a.subido.por.nombre)}` : ""}</p></div>
+      <div><b>${esc(conTipo ? nombrePapel(a) : a.nombre)}</b>${a.descripcion ? ` · ${esc(a.descripcion)}` : ""}
+        <p>${a.vence ? `Vence el ${fechaIso(a.vence)} · ` : t.vence ? '<span class="aviso">Sin fecha de vencimiento</span> · ' : ""}${conTipo ? esc(a.nombre) + " · " : ""}${pesoTxt(a.tamano)} · subido el ${fechaAR(a.subido.fecha)}${a.subido.por ? ` por ${esc(a.subido.por.nombre)}` : ""}</p></div>
       <div class="row">
         <a class="btn ghost sm" href="${urlPapel(slug, a)}" target="_blank">Ver</a>
         <a class="btn ghost sm" href="${urlPapel(slug, a, true)}">Descargar</a>
+        <button class="btn ghost sm" type="button" data-permiso="documentos" data-editar-papel="${esc(a.id)}">Corregir</button>
         <button class="btn danger sm" type="button" data-permiso="documentos" data-borrar-papel="${esc(a.id)}">Eliminar</button>
       </div>
-    </div>`).join("") : '<p class="hint">Todavía no hay papeles guardados para este auto.</p>';
+    </div>`;
 }
+// Checklist: cada papel que tiene que estar, con su estado y sus archivos. Abajo, los que no son del checklist.
+const CK = {ok: ["✓", "Cargado"], falta: ["!", "Falta"], vencido: ["!", "Vencido"], "por-vencer": ["!", "Por vencer"], "no-corresponde": ["–", "No corresponde"]};
+function pintarPapeles(){
+  const {slug, archivos, checklist: ck} = carpetaAuto, vendido = !!(carpetaCar && carpetaCar.vendido);
+  const vivos = archivos.filter(a => !a.documento);
+  $("#cp-check").innerHTML = ck.items.map(i => {
+    const propios = vivos.filter(a => a.tipo === i.tipo), [ico, txt] = CK[i.estado];
+    const detalle = i.estado === "no-corresponde" ? `Marcado por ${esc((i.noCorresponde.por || {}).nombre || "")} el ${fechaAR(i.noCorresponde.fecha)}.`
+      : i.vence ? `${i.estado === "vencido" ? "Venció" : "Vence"} el ${fechaIso(i.vence)}.`
+      : i.sinFecha ? '<span class="aviso">Cargá la fecha de vencimiento con «Corregir».</span>' : i.estado === "falta" ? "Todavía no está en la carpeta." : "";
+    return `
+    <div class="ck ${i.estado}">
+      <div class="ck-head">
+        <span class="ck-ico">${ico}</span>
+        <div><b>${esc(i.nombre)}</b>${i.estado === "ok" ? "" : `<span class="tag ${i.estado === "vencido" ? "rojo" : i.estado === "no-corresponde" ? "gris" : ""}">${txt}</span>`}${detalle ? `<p>${detalle}</p>` : ""}</div>
+        <div class="row" data-permiso="documentos">
+          ${i.estado === "no-corresponde" ? "" : `<button class="btn ${i.estado === "falta" || i.estado === "vencido" ? "" : "ghost "}sm" type="button" data-subir-tipo="${esc(i.tipo)}">${propios.length ? "Agregar" : "Subir"}</button>`}
+          ${propios.length ? "" : `<button class="btn link" type="button" data-nc="${esc(i.tipo)}" data-valor="${i.estado === "no-corresponde" ? "" : "1"}">${i.estado === "no-corresponde" ? "Sí corresponde" : "No corresponde"}</button>`}
+        </div>
+      </div>
+      ${propios.map(a => filaPapel(slug, a, false)).join("")}
+    </div>`; }).join("");
+  const otros = vivos.filter(a => !ck.items.some(i => i.tipo === a.tipo));
+  $("#cp-otros-wrap").hidden = !otros.length;
+  $("#cp-list").innerHTML = otros.map(a => filaPapel(slug, a, true)).join("");
+  const r = [];
+  if (vendido) r.push("Auto vendido: el checklist queda como registro, sin avisos.");
+  else {
+    const faltan = ck.faltan.length;
+    r.push(faltan ? `Faltan ${faltan} papel${faltan === 1 ? "" : "es"}: ${ck.faltan.join(", ")}.` : "Están todos los papeles del checklist.");
+    if (ck.vencidos) r.push(`${ck.vencidos} vencido${ck.vencidos === 1 ? "" : "s"}.`);
+    if (ck.porVencer) r.push(`${ck.porVencer} por vencer en los próximos 30 días.`);
+  }
+  $("#cp-resumen").textContent = r.join(" ");
+}
+
+// Subir desde la PC o corregir un papel: la misma ventana.
+let papelModal = null;
+function abrirModalPapel(modo, {tipo, papel} = {}){
+  papelModal = {modo, papel};
+  $("#p-titulo").textContent = modo === "editar" ? "Corregir papel" : "Subir papel desde la PC";
+  $("#p-ok").textContent = modo === "editar" ? "Guardar" : "Elegir archivos…";
+  $("#p-tipo").value = papel ? papel.tipo : tipo || "titulo";
+  $("#p-tipo").disabled = !!(papel && papel.documento);
+  $("#p-vence").value = papel && papel.vence ? papel.vence : "";
+  $("#p-desc").value = papel ? papel.descripcion || "" : "";
+  $("#p-err").textContent = "";
+  ajustarVence();
+  $("#modal-papel").hidden = false;
+  $("#p-tipo").focus();
+}
+function ajustarVence(){ $("#p-vence-wrap").hidden = !tipoDe($("#p-tipo").value).vence; }
+$("#p-tipo").addEventListener("change", ajustarVence);
+$("#p-no").onclick = () => { $("#modal-papel").hidden = true; };
+$("#p-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const datos = {tipo: $("#p-tipo").value, descripcion: $("#p-desc").value, vence: tipoDe($("#p-tipo").value).vence ? $("#p-vence").value : ""};
+  if (papelModal.modo === "subir") {
+    subirPara = {papel: datos}; $("#modal-papel").hidden = true;
+    $("#cp-file").value = ""; $("#cp-file").click(); return;
+  }
+  try {
+    await call("PUT", urlPapel(carpetaAuto.slug, papelModal.papel), datos);
+    $("#modal-papel").hidden = true; toast("Papel corregido.");
+    await cargarDocumentos(carpetaCar);
+  } catch (err) { $("#p-err").textContent = err.message; }
+});
+
 // Sube los archivos de a uno (cada uno es un papel de la carpeta).
 async function subirPapeles(files){
   const para = subirPara; subirPara = null;
-  if (!files.length || !carpetaAuto) return;
+  if (!files.length || !carpetaAuto || !para) return;
   const slug = carpetaAuto.slug, estado = $("#cp-estado");
   let ok = 0;
   try {
@@ -1118,31 +1263,77 @@ async function subirPapeles(files){
       if (f.size > carpetaAuto.maximoMB * 1048576) throw new Error(`"${f.name}" pesa más de ${carpetaAuto.maximoMB} MB. Escanealo con menos resolución o en blanco y negro.`);
       estado.hidden = false; estado.textContent = `Subiendo ${files.length > 1 ? `${i + 1} de ${files.length}` : `"${f.name}"`}…`;
       const q = new URLSearchParams({nombre: f.name.replace(/\.[^.]+$/, "")});
-      if (para) { q.set("tipo", "firmado"); q.set("doc_tipo", para.tipo); q.set("doc_numero", para.numero); }
-      else { q.set("tipo", $("#cp-tipo").value); q.set("descripcion", $("#cp-desc").value); }
+      if (para.papel) { q.set("tipo", para.papel.tipo); q.set("descripcion", para.papel.descripcion); if (para.papel.vence) q.set("vence", para.papel.vence); }
+      else { q.set("tipo", "firmado"); q.set("doc_tipo", para.tipo); q.set("doc_numero", para.numero); }
       const r = await fetch(`/api/carpetas/${encodeURIComponent(slug)}?${q}`, {method: "POST", headers: {"Content-Type": f.type || "application/octet-stream"}, body: f});
       const data = await r.json().catch(() => ({}));
       if (r.status === 401) { location.reload(); return; }
       if (!r.ok) throw new Error(data.error || "No se pudo subir el archivo.");
       ok++;
     }
-    if (!para) $("#cp-desc").value = "";
-    toast(para ? "Firmado guardado en la carpeta del auto." : ok === 1 ? "Papel guardado en la carpeta del auto." : `${ok} papeles guardados en la carpeta del auto.`);
+    toast(!para.papel ? "Firmado guardado en la carpeta del auto." : ok === 1 ? "Papel guardado en la carpeta del auto." : `${ok} papeles guardados en la carpeta del auto.`);
   } catch (err) { toast(err.message); }
   finally {
     estado.hidden = true;
     if (ok && carpetaCar && carpetaCar.slug === slug) await cargarDocumentos(carpetaCar);
   }
 }
-$("#cp-elegir").onclick = () => { subirPara = null; $("#cp-file").value = ""; $("#cp-file").click(); };
+$("#cp-elegir").onclick = () => abrirModalPapel("subir");
 $("#cp-file").addEventListener("change", e => subirPapeles(e.target.files));
-$("#cp-list").addEventListener("click", async e => {
-  const b = e.target.closest("[data-borrar-papel]"); if (!b) return;
-  const a = carpetaAuto.archivos.find(x => x.id === b.dataset.borrarPapel); if (!a) return;
-  if (!confirm(`¿Eliminar "${a.documento ? `${a.documento.nombre} N.º ${a.documento.numero} (firmado)` : a.tipoNombre}" de la carpeta?\nNo se borra del todo: queda guardado en data/privado/carpetas/, en la subcarpeta "eliminados".`)) return;
-  try { await call("DELETE", urlPapel(carpetaAuto.slug, a)); toast("Papel eliminado de la carpeta."); await cargarDocumentos(carpetaCar); }
-  catch (err) { toast(err.message); }
+// Acciones sobre los papeles: subir uno del checklist, corregir, eliminar y "no corresponde".
+$("#e-docs").addEventListener("click", async e => {
+  const st = e.target.closest("[data-subir-tipo]"), ed2 = e.target.closest("[data-editar-papel]");
+  const bp = e.target.closest("[data-borrar-papel]"), nc = e.target.closest("[data-nc]");
+  if (st) {
+    // Los que vencen piden la fecha antes; el resto va directo a elegir el archivo.
+    if (tipoDe(st.dataset.subirTipo).vence) return abrirModalPapel("subir", {tipo: st.dataset.subirTipo});
+    subirPara = {papel: {tipo: st.dataset.subirTipo, descripcion: "", vence: ""}}; $("#cp-file").value = ""; $("#cp-file").click();
+  }
+  if (ed2) { const a = carpetaAuto.archivos.find(x => x.id === ed2.dataset.editarPapel); if (a) abrirModalPapel("editar", {papel: a}); }
+  if (bp) {
+    const a = carpetaAuto.archivos.find(x => x.id === bp.dataset.borrarPapel); if (!a) return;
+    if (!confirm(`¿Eliminar "${nombrePapel(a)}" de la carpeta?\nNo se borra del todo: queda guardado en data/privado/carpetas/, en la subcarpeta "eliminados".`)) return;
+    try { await call("DELETE", urlPapel(carpetaAuto.slug, a)); toast("Papel eliminado de la carpeta."); await cargarDocumentos(carpetaCar); }
+    catch (err) { toast(err.message); }
+  }
+  if (nc) {
+    try { await call("PUT", `/api/carpetas/${encodeURIComponent(carpetaAuto.slug)}/checklist/${encodeURIComponent(nc.dataset.nc)}`, {noCorresponde: !!nc.dataset.valor}); await cargarDocumentos(carpetaCar); }
+    catch (err) { toast(err.message); }
+  }
 });
+
+// Subir desde el celular: QR con un link de 30 minutos. Mientras la ventana está abierta, se mira si llegó algo.
+let movilTimer = null;
+$("#cp-movil").onclick = async () => {
+  const slug = carpetaAuto.slug, antes = new Set(carpetaAuto.archivos.map(a => a.id));
+  let r;
+  try { r = await call("POST", `/api/carpetas/${encodeURIComponent(slug)}/movil`, {}); }
+  catch (err) { return toast(err.message); }
+  $("#mv-auto").innerHTML = $("#k-title").innerHTML;
+  $("#mv-qr").innerHTML = r.svg;
+  $("#mv-url").textContent = r.url;
+  $("#mv-otras").hidden = !r.otras.length;
+  $("#mv-otras").innerHTML = r.otras.length ? `Si no conecta, probá con: ${r.otras.map(u => `<span class="mv-url">${esc(u)}</span>`).join(" o ")}` : "";
+  $("#mv-vence").textContent = `El link vale hasta las ${new Date(r.vence).toLocaleTimeString("es-AR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"})} y solo sirve para subir papeles a este auto.`;
+  $("#mv-firewall").hidden = !r.puerto;
+  $("#mv-llegaron").hidden = true;
+  $("#modal-movil").hidden = false;
+  clearInterval(movilTimer);
+  movilTimer = setInterval(async () => {
+    if ($("#modal-movil").hidden) return clearInterval(movilTimer);
+    try {
+      const c = await call("GET", "/api/carpetas/" + encodeURIComponent(slug));
+      const nuevos = c.archivos.filter(a => !antes.has(a.id));
+      if (!nuevos.length) return;
+      $("#mv-llegaron").hidden = false;
+      $("#mv-llegaron").textContent = `✓ Llegaron ${nuevos.length === 1 ? "1 archivo" : nuevos.length + " archivos"}: ${[...new Set(nuevos.map(a => a.tipoNombre))].join(", ")}.`;
+    } catch {}
+  }, 3000);
+};
+$("#mv-listo").onclick = async () => {
+  $("#modal-movil").hidden = true; clearInterval(movilTimer);
+  if (carpetaCar) await cargarDocumentos(carpetaCar).catch(err => toast(err.message));
+};
 
 const fechaAR = iso => new Date(iso).toLocaleDateString("es-AR", {timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", year: "numeric"});
 $("#e-doc-btns").addEventListener("click", e => {

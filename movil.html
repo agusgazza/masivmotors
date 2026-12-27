@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Subir papeles · Masiv Motors</title>
+<style>
+:root{color-scheme:dark;--floor:#09090A;--panel:#131315;--line:#2A2A2F;--paper:#F4F3EF;--mute:#A3A3AB;--amber:#FFA300;--ok:#3ecf8e;--rojo:#ff6b65}
+*{box-sizing:border-box}
+body{margin:0;background:var(--floor);color:var(--paper);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:18px 16px 40px;max-width:560px;margin:0 auto}
+h1{font-size:1.15rem;margin:2px 0 4px;text-transform:uppercase;letter-spacing:.02em}
+h2{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin:22px 0 8px}
+p{margin:0}
+.marca{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.hint{color:var(--mute);font-size:.88rem}
+.patente{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;letter-spacing:.06em;background:#f4f1ea;color:#111;border:1.5px solid #111;border-radius:3px;padding:0 .45em;margin-right:6px}
+.tipos{display:grid;gap:8px}
+.tipo{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);padding:12px 14px;cursor:pointer;min-height:50px}
+.tipo[aria-pressed="true"]{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.tipo b{font-weight:600}
+.est{font-size:.78rem;white-space:nowrap;color:var(--mute)}
+.est.ok{color:var(--ok)}.est.falta{color:var(--amber)}.est.vencido{color:var(--rojo)}
+label{display:grid;gap:6px;margin-top:14px;font-size:.88rem;color:var(--mute)}
+input[type=date],input[type=text]{font:inherit;color:var(--paper);background:var(--panel);border:1px solid var(--line);padding:11px 12px;width:100%}
+.botones{display:grid;gap:10px;margin-top:18px}
+.btn{all:unset;box-sizing:border-box;text-align:center;cursor:pointer;padding:15px 16px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;background:var(--paper);color:#111}
+.btn.ghost{background:none;color:var(--paper);border:1px solid var(--line)}
+.btn[aria-disabled="true"]{opacity:.4;pointer-events:none}
+.estado{margin-top:14px;padding:12px 14px;border:1px solid var(--line);background:var(--panel)}
+.estado.ok{border-color:#1f5a3c;color:var(--ok)}.estado.err{border-color:#5a2320;color:var(--rojo)}
+.subidos{display:grid;gap:6px;margin-top:8px}
+.subidos p{background:var(--panel);border:1px solid var(--line);padding:10px 12px;font-size:.9rem}
+.aviso{margin-top:26px;font-size:.8rem;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<p class="marca">Masiv Motors · Carpeta del auto</p>
+<h1 id="auto">Cargando…</h1>
+<p class="hint" id="vence"></p>
+
+<div id="error" class="estado err" hidden></div>
+
+<main id="app" hidden>
+  <h2>1. ¿Qué papel vas a subir?</h2>
+  <div class="tipos" id="tipos"></div>
+  <label id="vence-wrap" hidden><span>Vence el (si figura en el papel)</span><input type="date" id="fecha"></label>
+
+  <h2>2. Sacale una foto</h2>
+  <p class="hint">Apoyá el papel sobre una mesa, con buena luz y sin sombras. Si tiene dorso, sacale otra foto.</p>
+  <div class="botones">
+    <span class="btn" role="button" tabindex="0" id="foto" aria-disabled="true">Sacar foto</span>
+    <span class="btn ghost" role="button" tabindex="0" id="galeria" aria-disabled="true">Elegir de la galería o un PDF</span>
+  </div>
+  <input type="file" id="in-foto" accept="image/*" capture="environment" hidden>
+  <input type="file" id="in-galeria" accept="image/*,application/pdf" multiple hidden>
+  <div id="estado" class="estado" hidden></div>
+
+  <div id="subidos-wrap" hidden><h2>Subidos desde este celular</h2><div class="subidos" id="subidos"></div></div>
+  <p class="aviso">Este link solo sirve para subir papeles a este auto. Lo que subas aparece en la carpeta del auto, en el panel.</p>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const token = (location.pathname.match(/\/m\/([a-f0-9]{32})$/) || [])[1] || "";
+const api = "/api/movil/" + token;
+let info = null, elegido = null, ocupado = false;
+const ESTADO = {ok: ["✓ Cargado", "ok"], falta: ["Falta", "falta"], vencido: ["Vencido", "vencido"], "por-vencer": ["Por vencer", "falta"], "no-corresponde": ["No corresponde", ""]};
+const fecha = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4);
+
+function mostrarError(msg){ $("#app").hidden = true; $("#error").hidden = false; $("#error").textContent = msg; }
+
+async function cargar(){
+  try {
+    const r = await fetch(api);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "No se pudo abrir el link.");
+    info = d;
+    $("#auto").innerHTML = (d.dominio ? `<span class="patente">${esc(d.dominio)}</span>` : "") + esc(d.auto);
+    $("#vence").textContent = "Este link vale hasta las " + new Date(d.vence).toLocaleTimeString("es-AR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}) + ".";
+    pintarTipos();
+    $("#app").hidden = false;
+  } catch (e) { $("#auto").textContent = "Subir papeles"; mostrarError(e.message); }
+}
+
+function pintarTipos(){
+  const estados = Object.fromEntries(info.checklist.map(i => [i.tipo, i]));
+  $("#tipos").innerHTML = info.tipos.map(t => {
+    const i = estados[t.id], e = i ? ESTADO[i.estado] : null;
+    return `<button class="tipo" type="button" data-tipo="${esc(t.id)}" aria-pressed="${elegido === t.id}"><b>${esc(t.nombre)}</b>${e ? `<span class="est ${e[1]}">${e[0]}</span>` : ""}</button>`;
+  }).join("");
+}
+
+$("#tipos").addEventListener("click", e => {
+  const b = e.target.closest("[data-tipo]"); if (!b) return;
+  elegido = b.dataset.tipo;
+  const t = info.tipos.find(x => x.id === elegido);
+  $("#vence-wrap").hidden = !(t && t.vence);
+  if (!(t && t.vence)) $("#fecha").value = "";
+  pintarTipos();
+  for (const id of ["#foto", "#galeria"]) $(id).setAttribute("aria-disabled", "false");
+  $("#foto").scrollIntoView({behavior: "smooth", block: "center"});
+});
+
+for (const [boton, input] of [["#foto", "#in-foto"], ["#galeria", "#in-galeria"]]) {
+  const abrir = () => { if (!elegido || ocupado) return; $(input).value = ""; $(input).click(); };
+  $(boton).addEventListener("click", abrir);
+  $(boton).addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
+  $(input).addEventListener("change", e => subir([...e.target.files]));
+}
+
+// Las fotos del celular pesan mucho: se achican a 2400 px del lado más largo antes de subirlas.
+function achicar(f){
+  if (!/^image\//.test(f.type)) return Promise.resolve(f);
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      if (k === 1 && f.size < 2.5e6 && /jpeg|png|webp/.test(f.type)) return resolve(f);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => resolve(b || f), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(f); };
+    img.src = url;
+  });
+}
+
+async function subir(files){
+  if (!files.length || !elegido) return;
+  ocupado = true;
+  const estado = $("#estado");
+  estado.className = "estado"; estado.hidden = false;
+  let ok = 0;
+  try {
+    for (const [i, f] of files.entries()) {
+      estado.textContent = files.length > 1 ? `Subiendo ${i + 1} de ${files.length}…` : "Subiendo…";
+      const archivo = await achicar(f);
+      if (archivo.size > info.maximoMB * 1048576) throw new Error(`El archivo pesa más de ${info.maximoMB} MB.`);
+      const q = new URLSearchParams({tipo: elegido, nombre: (f.name || "").replace(/\.[^.]+$/, "")});
+      if ($("#fecha").value) q.set("vence", $("#fecha").value);
+      const r = await fetch(`${api}?${q}`, {method: "POST", headers: {"Content-Type": archivo.type || "application/octet-stream"}, body: archivo});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo subir el archivo.");
+      ok++;
+      info.checklist = d.checklist;
+      $("#subidos").insertAdjacentHTML("afterbegin", `<p>✓ ${esc(d.tipoNombre)}${d.vence ? ` · vence el ${fecha(d.vence)}` : ""} · ${new Date().toLocaleTimeString("es-AR", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"})}</p>`);
+      $("#subidos-wrap").hidden = false;
+    }
+    estado.className = "estado ok";
+    estado.textContent = ok === 1 ? "Listo, quedó guardado en la carpeta del auto. Si tiene dorso, sacale otra foto." : `Listo, se guardaron ${ok} archivos en la carpeta del auto.`;
+  } catch (e) {
+    estado.className = "estado err";
+    estado.textContent = (ok ? `Se guardaron ${ok}, pero el resto no: ` : "") + e.message;
+    if (/venció/.test(e.message)) mostrarError(e.message);
+  } finally {
+    ocupado = false;
+    pintarTipos();
+  }
+}
+
+if (token) cargar(); else mostrarError("El link no es válido. Escaneá el QR de nuevo desde el panel.");
+</script>
+</body>
+</html>

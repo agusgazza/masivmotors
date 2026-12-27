@@ -7,6 +7,7 @@
 //   data/privado/   PRIVADO. Patentes, precios de referencia, compradores, documentos, datos de la empresa.
 //                   Está en .gitignore y este servidor no lo sirve nunca: solo se lee a través del panel, con login.
 const http = require("http");
+const os = require("os");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -20,6 +21,7 @@ const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
 const { crearCredito } = require("./lib/credito");
 const { crearCarpetas, TIPOS_PAPEL, MAX_ARCHIVO } = require("./lib/carpetas");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
+const qr = require("./lib/qr");
 const EQUIPAMIENTO = require("./data/equipamiento");
 const EQ_IDS = EQUIPAMIENTO.flatMap(g => g.items.map(i => i.id));
 
@@ -35,6 +37,10 @@ const arg = nombre => { const a = process.argv.find(x => x.startsWith(`--${nombr
 const PORT = Number(arg("puerto") ?? process.env.PORT ?? 8787);
 // Por defecto solo responde en esta PC. En un hosting, definí HOST=0.0.0.0.
 const HOST = process.env.HOST || "127.0.0.1";
+// En esta PC (sin HOST), para subir papeles desde el celular se abre aparte un puerto en la red local, solo
+// mientras haya un link de QR vigente y solo para esas subidas (ver "Subir papeles desde el celular").
+const LOCAL = !process.env.HOST;
+const MOVIL_HOST = arg("movil-host") || "0.0.0.0";
 
 const ROOT = __dirname;
 const DATA_DIR = path.resolve(ROOT, arg("datos") || process.env.MASIV_DATOS || "data");
@@ -127,7 +133,7 @@ const SIN_PATENTE = "Cargá la patente: es obligatoria y sirve para encontrar el
 // por patente, auto, comprador, DNI o número de documento. Primero los publicados (en el orden de la web),
 // después los vendidos, el más reciente arriba.
 function listarDocumentacion() {
-  const priv = leerPrivados(), docs = documentos.listar("");
+  const priv = leerPrivados(), docs = documentos.listar(""), hoy = ahoraArgentina().iso;
   const vendidos = leerVendidos().sort((a, b) => String(b.vendidoEl || "").localeCompare(String(a.vendidoEl || "")));
   return [...readCars().map(c => [c, false]), ...vendidos.map(c => [c, true])].map(([c, vendido]) => {
     const propios = docs.filter(d => d.slug === c.slug), vigentes = propios.filter(d => d.estado !== "anulado");
@@ -144,6 +150,8 @@ function listarDocumentacion() {
       compradores, numeros: propios.filter(d => !d.numeroInterno).map(d => d.numero),
       documentos: vigentes.length, archivos: archivos.length,
       faltanFirmados: vigentes.filter(d => !firmados[`${d.tipo}|${d.numero}`]).length,
+      // Papeles del checklist: solo cuentan mientras el auto está en venta.
+      papeles: vendido ? null : (({ faltan, vencidos, porVencer }) => ({ faltan: faltan.length, vencidos, porVencer }))(carpetas.checklist(c.slug, hoy)),
     };
   });
 }
@@ -205,6 +213,14 @@ function resumenDelDia() {
   const firmadosAuto = slug => { if (!firmadosDe.has(slug)) firmadosDe.set(slug, carpetas.firmados(slug)); return firmadosDe.get(slug); };
   const sinFirmar = documentos.listar("").filter(d => d.estado !== "anulado" && autos.has(d.slug) && !firmadosAuto(d.slug)[`${d.tipo}|${d.numero}`])
     .map(d => ({ slug: d.slug, codigo: autos.get(d.slug).codigo, auto: descripcion(autos.get(d.slug)), documento: d.numeroInterno ? d.nombre : `${d.nombre} N.º ${d.numero}` }));
+  // Papeles de los autos en venta (publicados y pausados): los vencidos o por vencer, y cuántos autos tienen faltantes.
+  const papeles = { vencen: [], conFaltantes: 0 };
+  for (const c of cars) {
+    const ck = carpetas.checklist(c.slug, hoy);
+    if (ck.faltan.length) papeles.conFaltantes++;
+    for (const v of ck.vencimientos) papeles.vencen.push({ slug: c.slug, codigo: c.codigo, auto: descripcion(c), papel: v.nombre, vence: v.vence, estado: v.estado });
+  }
+  papeles.vencen.sort((a, b) => a.vence.localeCompare(b.vence));
   const sinEntrega = vendidos.filter(v => !(priv[v.slug] || {}).entrega)
     .map(v => ({ slug: v.slug, codigo: v.codigo, auto: descripcion(v), vendidoEl: v.vendidoEl, car: conPrivados({ ...v, estado: "vendido" }, priv, true) }));
   return {
@@ -214,7 +230,7 @@ function resumenDelDia() {
     totalSenas: senas.length,
     garantias, garantiasPorVencer: garantias.filter(g => g.hasta <= en15).length,
     permutasNuevas: { total: nuevas.length, ultimas: nuevas.slice(0, 3).map(p => ({ id: p.id, codigo: p.codigo || p.id.slice(-6).toUpperCase(), auto: `${p.vehiculo.marca} ${p.vehiculo.modelo} ${p.vehiculo.anio}`, creado: p.creado })) },
-    incompletos, sinEntrega, sinFirmar,
+    incompletos, sinEntrega, sinFirmar, papeles,
     numeros: {
       publicados: cars.filter(c => !c.hidden).length,
       reservados: cars.filter(c => c.estado === "senado").length,
@@ -730,12 +746,26 @@ async function api(req, res, route, url) {
   if (mc && method === "GET") return send(res, 200, { comprador: documentos.comprador(mc[1]) });
 
   // ── Carpeta del auto: papeles escaneados y copias firmadas (data/privado/carpetas/) ──
+  // Link (y QR) para subir papeles de este auto desde el celular.
+  const mmv = /^\/api\/carpetas\/([a-z0-9-]+)\/movil$/.exec(route);
+  if (mmv && method === "POST") {
+    exigir("documentos", "subir papeles a la carpeta del auto");
+    return send(res, 201, await crearLinkMovil(req, mmv[1], yo));
+  }
+  // Un papel del checklist que no corresponde a este auto (o que vuelve a corresponder).
+  const mck = /^\/api\/carpetas\/([a-z0-9-]+)\/checklist\/([a-z0-9-]+)$/.exec(route);
+  if (mck && method === "PUT") {
+    if (!autoDe(mck[1])) throw httpError(404, "Ese auto no existe.");
+    exigir("documentos", "cambiar los papeles de la carpeta del auto");
+    carpetas.marcarNoCorresponde(mck[1], mck[2], !!(await readJson(req)).noCorresponde, { id: yo.id, nombre: yo.nombre });
+    return send(res, 200, carpetas.checklist(mck[1], ahoraArgentina().iso));
+  }
   const mcp = /^\/api\/carpetas\/([a-z0-9-]+)(?:\/([a-z0-9]+))?$/.exec(route);
   if (mcp) {
     const [, slug, id] = mcp;
-    if (!readCars().some(c => c.slug === slug) && !leerVendidos().some(v => v.slug === slug)) throw httpError(404, "Ese auto no existe.");
+    if (!autoDe(slug)) throw httpError(404, "Ese auto no existe.");
     const quien = { id: yo.id, nombre: yo.nombre };
-    if (!id && method === "GET") return send(res, 200, { archivos: carpetas.listar(slug), tipos: TIPOS_PAPEL, maximoMB: MAX_ARCHIVO / 1024 / 1024 });
+    if (!id && method === "GET") return send(res, 200, { archivos: carpetas.listar(slug), tipos: TIPOS_PAPEL, maximoMB: MAX_ARCHIVO / 1024 / 1024, checklist: carpetas.checklist(slug, ahoraArgentina().iso) });
     if (!id && method === "POST") {
       exigir("documentos", "subir papeles a la carpeta del auto");
       const q = url.searchParams;
@@ -746,7 +776,12 @@ async function api(req, res, route, url) {
         documento = { tipo: d.tipo, numero: d.numero, nombre: d.nombre };
       }
       const buf = await readRaw(req, MAX_ARCHIVO);
-      return send(res, 201, carpetas.agregar(slug, buf, { tipo: q.get("tipo"), nombre: q.get("nombre"), descripcion: q.get("descripcion"), documento, por: quien }));
+      return send(res, 201, carpetas.agregar(slug, buf, { tipo: q.get("tipo"), nombre: q.get("nombre"), descripcion: q.get("descripcion"), vence: q.get("vence"), documento, por: quien }));
+    }
+    if (id && method === "PUT") {
+      exigir("documentos", "cambiar los papeles de la carpeta del auto");
+      const b = await readJson(req);
+      return send(res, 200, carpetas.actualizar(slug, id, { tipo: b.tipo, descripcion: b.descripcion, vence: b.vence }, quien));
     }
     if (id && method === "GET") { const { papel, ruta } = carpetas.obtener(slug, id); return sendPapel(res, papel, ruta, url.searchParams.get("descargar") === "1"); }
     if (id && method === "DELETE") { exigir("documentos", "eliminar papeles de la carpeta del auto"); return send(res, 200, carpetas.eliminar(slug, id, quien)); }
@@ -782,7 +817,132 @@ async function api(req, res, route, url) {
   throw httpError(404, "No encontrado.");
 }
 
+// ── Subir papeles desde el celular ───────────────────────────────────────────
+// La carpeta del auto genera un link (y su QR) que vale 30 minutos y solo sirve para subir papeles a ese
+// auto: no deja ver ni borrar nada. En esta PC el servidor solo responde en la misma máquina, así que,
+// mientras haya algún link vigente, se abre un segundo puerto en la red local (el Wi-Fi de la agencia)
+// que atiende únicamente esas subidas. Cuando vencen todos los links, ese puerto se cierra.
+const MOVIL_MS = 30 * 60 * 1000;
+const movilLinks = new Map(); // token -> {slug, exp, por: {id, nombre}}
+let movilServer = null, movilPuerto = null;
+const autoDe = slug => readCars().find(c => c.slug === slug) || leerVendidos().find(v => v.slug === slug) || null;
+
+// Direcciones de esta PC en la red local, la más probable primero (Wi-Fi o cable; las virtuales, al final).
+function ipsDeLaRed() {
+  const out = [];
+  for (const [nombre, lista] of Object.entries(os.networkInterfaces())) for (const a of lista || []) {
+    if ((a.family !== "IPv4" && a.family !== 4) || a.internal || /^169\.254\./.test(a.address)) continue;
+    const privada = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
+    const virtual = /vethernet|virtual|vmware|wsl|hyper-v|docker|bluetooth|tailscale|zerotier|hamachi|vpn/i.test(nombre);
+    out.push({ ip: a.address, puntaje: (privada ? 4 : 0) - (virtual ? 8 : 0) + (/^192\.168\./.test(a.address) ? 1 : 0) + (/wi-?fi|wlan|inal[aá]mbrica|ethernet/i.test(nombre) ? 2 : 0) });
+  }
+  // Las virtuales (Hamachi, VPN, máquinas virtuales) solo si no hay otra: el celular no llega por ahí.
+  const reales = out.filter(x => x.puntaje >= 0);
+  return (reales.length ? reales : out).sort((a, b) => b.puntaje - a.puntaje).map(x => x.ip);
+}
+
+function purgarLinks() {
+  const ahora = Date.now();
+  for (const [t, l] of movilLinks) if (l.exp < ahora) movilLinks.delete(t);
+  if (movilServer && !movilLinks.size) { movilServer.close(); movilServer = null; movilPuerto = null; }
+}
+setInterval(purgarLinks, 60 * 1000).unref();
+
+// Un link sirve mientras no venza, el auto exista y quien lo generó siga activo y con permiso de Documentos.
+function linkMovil(token) {
+  const l = movilLinks.get(token);
+  if (!l || l.exp < Date.now() || !autoDe(l.slug)) return null;
+  const u = usuarios.obtener(l.por.id);
+  return u && u.activo && u.permisos.includes("documentos") ? l : null;
+}
+
+function abrirPuertoMovil() {
+  if (movilServer) return Promise.resolve(movilPuerto);
+  return new Promise((resolve, reject) => {
+    const s = http.createServer((req, res) => { if (!atenderMovil(req, res)) send(res, 404, "No encontrado", { "Content-Type": "text/plain; charset=utf-8" }); });
+    const intentar = puerto => {
+      const alFallar = e => { if (e.code === "EADDRINUSE" && puerto) intentar(0); else reject(httpError(500, "No se pudo abrir la conexión para el celular.")); };
+      s.once("error", alFallar);
+      s.listen(puerto, MOVIL_HOST, () => {
+        s.off("error", alFallar); s.on("error", e => console.error(e));
+        movilServer = s; movilPuerto = s.address().port; resolve(movilPuerto);
+      });
+    };
+    intentar(PORT ? PORT + 1 : 0);
+  });
+}
+
+async function crearLinkMovil(req, slug, yo) {
+  if (!autoDe(slug)) throw httpError(404, "Ese auto no existe.");
+  purgarLinks();
+  const token = crypto.randomBytes(16).toString("hex"), exp = Date.now() + MOVIL_MS;
+  let urls;
+  if (LOCAL) {
+    const ips = ipsDeLaRed();
+    if (!ips.length) throw httpError(503, "Esta PC no está conectada a ninguna red. Conectala al Wi-Fi de la agencia, el mismo que va a usar el celular.");
+    movilLinks.set(token, { slug, exp, por: { id: yo.id, nombre: yo.nombre } });
+    const puerto = await abrirPuertoMovil();
+    urls = ips.map(ip => `http://${ip}:${puerto}/m/${token}`);
+  } else {
+    // En un hosting, el celular entra por la misma dirección de la web.
+    movilLinks.set(token, { slug, exp, por: { id: yo.id, nombre: yo.nombre } });
+    const host = String(req.headers.host || "");
+    if (!/^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) throw httpError(400, "Dirección inválida.");
+    const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "https" : "http";
+    urls = [`${proto}://${host}/m/${token}`];
+  }
+  return { url: urls[0], otras: urls.slice(1), svg: qr.svg(urls[0]), vence: new Date(exp).toISOString(), puerto: LOCAL ? movilPuerto : null, token };
+}
+
+// La página del celular (movil.html) y su API. Devuelve false si el pedido no es para el celular.
+function atenderMovil(req, res) {
+  let url, route;
+  try { url = new URL(req.url, "http://x"); route = decodeURIComponent(url.pathname); } catch { return false; }
+  const m = /^\/(m|api\/movil)\/([a-f0-9]{32})$/.exec(route);
+  if (!m) return false;
+  const [, que, token] = m;
+  (async () => {
+    if (que === "m") {
+      if (req.method !== "GET" && req.method !== "HEAD") throw httpError(405, "Método no permitido.");
+      return sendMovil(res);
+    }
+    const link = linkMovil(token);
+    if (!link) throw httpError(410, "Este link venció o ya no sirve. Generá un QR nuevo desde la carpeta del auto, en el panel.");
+    const car = autoDe(link.slug), hoy = ahoraArgentina().iso;
+    if (req.method === "GET") {
+      return send(res, 200, {
+        auto: `${car.brand} ${car.model}${car.ver ? " " + car.ver : ""} ${car.year}`.replace(/\s+/g, " "), dominio: (leerPrivados()[link.slug] || {}).dominio || "",
+        tipos: TIPOS_PAPEL.filter(t => t.id !== "firmado"), checklist: carpetas.checklist(link.slug, hoy).items,
+        vence: new Date(link.exp).toISOString(), maximoMB: MAX_ARCHIVO / 1024 / 1024,
+      });
+    }
+    if (req.method === "POST") {
+      if (req.headers.origin && req.headers.origin.replace(/^https?:\/\//, "") !== req.headers.host) throw httpError(403, "Origen no permitido.");
+      const q = url.searchParams, buf = await readRaw(req, MAX_ARCHIVO);
+      const papel = carpetas.agregar(link.slug, buf, { tipo: q.get("tipo"), nombre: q.get("nombre"), descripcion: q.get("descripcion"), vence: q.get("vence"),
+        por: { id: link.por.id, nombre: `${link.por.nombre} (desde el celular)` } });
+      return send(res, 201, { ok: true, tipoNombre: papel.tipoNombre, vence: papel.vence, checklist: carpetas.checklist(link.slug, hoy).items });
+    }
+    throw httpError(405, "Método no permitido.");
+  })().catch(e => {
+    if (!e.status) console.error(e);
+    if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : "Error interno del servidor." });
+  });
+  return true;
+}
+
+function sendMovil(res) {
+  const nonce = crypto.randomBytes(12).toString("base64");
+  const html = fs.readFileSync(path.join(ROOT, "movil.html"), "utf8").replace("<script>", `<script nonce="${nonce}">`);
+  send(res, 200, html, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'`,
+    "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer",
+  });
+}
+
 const server = http.createServer((req, res) => {
+  if (atenderMovil(req, res)) return;
   let url, route;
   try { url = new URL(req.url, "http://x"); route = decodeURIComponent(url.pathname); }
   catch { return send(res, 400, { error: "Dirección inválida." }); }
