@@ -19,6 +19,7 @@ const { buscar: buscarLocalidades } = require("./lib/localidades");
 const { crearPermutas } = require("./lib/permutas");
 const { crearUsuarios, PERMISOS, PERFILES } = require("./lib/usuarios");
 const { crearCredito } = require("./lib/credito");
+const { crearMercadoLibre } = require("./lib/mercadolibre");
 const { crearCarpetas, TIPOS_PAPEL, MAX_ARCHIVO } = require("./lib/carpetas");
 const { normalizar: normalizarWhatsapp } = require("./lib/whatsapp");
 const qr = require("./lib/qr");
@@ -68,6 +69,8 @@ const almacen = crearAlmacen(path.join(DATA_DIR, "privado"));
 const usuarios = crearUsuarios({ almacen, inicial: { usuario: ADMIN_USER, clave: ADMIN_PASS } });
 // Consulta crediticia en el BCRA (--bcra=URL o MASIV_BCRA_URL solo para pruebas con un BCRA simulado).
 const credito = crearCredito(arg("bcra") || process.env.MASIV_BCRA_URL ? { base: arg("bcra") || process.env.MASIV_BCRA_URL } : {});
+// Conexión con Mercado Libre (--ml-api= y --ml-auth= solo para pruebas con un Mercado Libre simulado).
+const mercadolibre = crearMercadoLibre({ almacen, ...(arg("ml-api") ? { api: arg("ml-api") } : {}), ...(arg("ml-auth") ? { auth: arg("ml-auth") } : {}) });
 // Consultas de permuta de la web: datos personales y fotos, también en data/privado/.
 const permutas = crearPermutas({ dir: path.join(DATA_DIR, "privado", "permutas") });
 // Carpeta de cada auto: papeles escaneados y copias firmadas de los documentos.
@@ -573,6 +576,16 @@ async function api(req, res, route, url) {
   if (route === "/api/credito" && method === "POST") {
     exigir("credito", "consultar crédito");
     return send(res, 200, await credito.consultar((await readJson(req)).documento));
+  }
+  // ── Mercado Libre: conexión de la cuenta de la agencia. Nunca devuelve el Client Secret ni los permisos. ──
+  if (route === "/api/ml" && method === "GET") return send(res, 200, mercadolibre.estado());
+  if (route.startsWith("/api/ml/") && method === "POST" || route === "/api/ml/app" && method === "PUT") {
+    exigir("configuracion", "configurar Mercado Libre");
+    if (route === "/api/ml/app" && method === "PUT") return send(res, 200, mercadolibre.configurarApp(await readJson(req)));
+    if (route === "/api/ml/autorizar") return send(res, 200, mercadolibre.linkAutorizacion());
+    if (route === "/api/ml/conectar") return send(res, 200, await mercadolibre.conectar((await readJson(req)).link, yo.nombre || yo.usuario));
+    if (route === "/api/ml/probar") return send(res, 200, await mercadolibre.probar());
+    if (route === "/api/ml/desconectar") return send(res, 200, mercadolibre.desconectar());
   }
   if (route === "/api/usuarios" && method === "GET") { exigir("usuarios", "ver los usuarios"); return send(res, 200, { usuarios: usuarios.listar(), permisos: PERMISOS, perfiles: PERFILES, yo: yo.id }); }
   if (route === "/api/usuarios" && method === "POST") { exigir("usuarios", "crear usuarios"); return send(res, 201, usuarios.crear(await readJson(req), yo)); }

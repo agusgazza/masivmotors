@@ -40,6 +40,17 @@ En **Inicio → Consultar crédito** se escribe el DNI o el CUIL del cliente y e
 
 No se guarda nada: ni el documento ni el resultado. Los datos del BCRA son mensuales y la aprobación final es del banco.
 
+### Mercado Libre (en prueba)
+
+Base para publicar los autos en Mercado Libre desde el panel. Por ahora el panel solo **conecta la cuenta** de Mercado Libre de la agencia; publicar, pausar y cerrar avisos viene después. Está en `lib/mercadolibre.js` y no tiene nada propio de Masiv: sirve igual para cualquier agencia.
+
+- **Una aplicación para todas las agencias.** Atajo tiene una aplicación registrada en el [portal de desarrolladores de Mercado Libre](https://developers.mercadolibre.com.ar/devcenter) (Client ID y Client Secret). Cada agencia conecta **su propia cuenta** a esa aplicación; nadie ve su contraseña y las publicaciones quedan a nombre de la agencia.
+- **Configuración → Mercado Libre:** se cargan una vez los datos de la aplicación (Client ID, Client Secret y la dirección de retorno, exactamente la registrada) y después se conecta la cuenta: "Abrir Mercado Libre para autorizar", entrar con la cuenta de la agencia y tocar "Permitir".
+- **En esta PC, la vuelta se pega a mano.** Mercado Libre solo acepta direcciones de retorno `https` (no `localhost`), así que después de autorizar lleva a la dirección registrada (puede mostrar un error, no importa). Se copia esa dirección de la barra del navegador, la que tiene `code=`, y se pega en el panel. El link de autorización vale 20 minutos y se usa una vez. Cuando el sistema esté publicado, la dirección de retorno puede ser la del propio panel.
+- **El permiso se renueva solo.** Dura unas 6 horas; el panel lo renueva antes de que venza con el "refresh token", que es de un solo uso: se guarda siempre el último. Si Mercado Libre corta la conexión (por ejemplo, la agencia revocó el permiso), el panel lo avisa y hay que volver a conectar.
+- **Privado:** el Client Secret y los permisos quedan en `data/privado/mercadolibre.json` y nunca salen del servidor; el panel solo muestra si están cargados. Configurar y conectar pide el permiso de **Configuración**.
+- La aplicación tiene que estar **aprobada** por Mercado Libre para poder conectar una cuenta. Las pruebas usan un Mercado Libre simulado (`tests/mercadolibre.test.js`): nunca llaman a la API real.
+
 ### Usuarios y permisos
 
 En **Configuración → Usuarios**, quien tiene el permiso de Usuarios crea usuarios, edita sus permisos cuando quiera, les pone una clave nueva y los desactiva (desactivar corta el acceso enseguida y no borra lo que hizo esa persona). Ver la información es para todos; los permisos son para hacer cambios:
@@ -74,6 +85,7 @@ Todo lo privado vive en la carpeta **`data/privado/`**, solo en la PC donde corr
 | `empresa.json`, `logo-grupo.*`, `logo-marca.*`, `logo-firma.*` | Datos de la empresa, los logos propios y la imagen de la firma de la agencia, si se cargaron. |
 | `numeracion.json`, `codigos.json` | Último número usado de cada documento y último código público de auto. |
 | `usuarios.json` | Usuarios del panel, sus permisos y sus claves cifradas. |
+| `mercadolibre.json` | Datos de la aplicación de Mercado Libre (con el Client Secret) y el permiso de la cuenta conectada. |
 | `respaldo/` | Copia de `data/cars.js` de antes de sacarle los precios. |
 
 Esa carpeta está en `.gitignore`: **no se sube a GitHub**, así que tampoco llega a la copia de otra persona que clone el repo.

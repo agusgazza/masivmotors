@@ -680,6 +680,31 @@ test("crédito: apto con situación 1 o 2, no apto con 3 o sin deudas; no se gua
   assert.match(r.json.error, /consultar crédito/);
 });
 
+test("mercado libre: configurar pide permiso; el estado nunca trae el Client Secret; pide sesión", async () => {
+  assert.equal((await cliente(srv.base)("GET", "/api/ml")).status, 401);
+  let r = await api("GET", "/api/ml");
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.conectada, false);
+  const secreto = "SecretoDePruebaDelServidor123";
+  r = await api("PUT", "/api/ml/app", { clientId: "585640150361432", clientSecret: secreto, redirectUri: "https://github.com/agusgazza/atajo" });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.lista, true);
+  assert.ok(!r.text.includes(secreto));
+  assert.ok(!(await api("GET", "/api/ml")).text.includes(secreto));
+  assert.equal(priv("mercadolibre.json").app.clientSecret, secreto, "se guarda en data/privado");
+  r = await api("POST", "/api/ml/autorizar");
+  assert.match(r.json.url, /client_id=585640150361432/);
+  assert.equal((await api("POST", "/api/ml/conectar", { link: "https://github.com/agusgazza/atajo?code=TG-1&state=otro" })).status, 400);
+  assert.equal((await crudo(srv.puerto, "/data/privado/mercadolibre.json")).status, 404, "no se sirve por URL");
+  // Un usuario sin el permiso de Configuración ve el estado pero no puede cambiar nada.
+  await api("POST", "/api/usuarios", { nombre: "Sin Config", usuario: "sin.config", clave: "clave-segura-9", permisos: ["publicaciones"] });
+  const otro = cliente(srv.base);
+  await otro("POST", "/api/login", { user: "sin.config", pass: "clave-segura-9" });
+  assert.equal((await otro("GET", "/api/ml")).status, 200);
+  for (const [m, ruta] of [["PUT", "/api/ml/app"], ["POST", "/api/ml/autorizar"], ["POST", "/api/ml/conectar"], ["POST", "/api/ml/desconectar"]])
+    assert.equal((await otro(m, ruta, {})).status, 403, ruta);
+});
+
 test("usuarios: siempre queda alguien que pueda administrar usuarios", async () => {
   const { usuarios: lista, yo } = (await api("GET", "/api/usuarios")).json;
   const admin = lista.find(u => u.id === yo);
