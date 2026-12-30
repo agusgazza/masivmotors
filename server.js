@@ -455,6 +455,7 @@ function readJson(req, max = MAX_BODY) {
   });
 }
 // La página pública con los datos del auto para la vista previa al compartir (Open Graph). Lleva el precio solo si se publica en la web.
+// Con slug null es la portada: lleva la imagen de la agencia.
 function sendPaginaAuto(req, res, slug) {
   let html;
   try { html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"); }
@@ -472,6 +473,14 @@ function sendPaginaAuto(req, res, slug) {
     const foto = car.cover || (car.photos || [])[0];
     const props = [["og:type", "website"], ["og:site_name", "Masiv Motors"], ["og:title", nombre], ["og:description", detalle], ["og:url", `${origen}/auto/${car.slug}`]];
     if (foto) props.push(["og:image", `${origen}/img/${car.slug}/${foto}`]);
+    meta += props.map(([p, v]) => `<meta property="${p}" content="${at(v)}">`).join("")
+      + `<meta name="twitter:card" content="summary_large_image"><meta name="description" content="${at(detalle)}">`;
+  } else if (slug === null && /^[A-Za-z0-9.-]+(:\d+)?$/.test(host)) {
+    // La portada: logo y "Usados seleccionados" (img/og.jpg) al pasar el link de la web.
+    const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https" ? "https" : "http";
+    const origen = `${proto}://${host}`;
+    const detalle = "Usados seleccionados en Parque Chacabuco, CABA. Compra, venta, permuta y financiación. Av. La Plata 1365.";
+    const props = [["og:type", "website"], ["og:site_name", "Masiv Motors"], ["og:title", "Masiv Motors · Usados seleccionados"], ["og:description", detalle], ["og:url", `${origen}/`], ["og:image", `${origen}/img/og.jpg`], ["og:image:width", "1200"], ["og:image:height", "630"]];
     meta += props.map(([p, v]) => `<meta property="${p}" content="${at(v)}">`).join("")
       + `<meta name="twitter:card" content="summary_large_image"><meta name="description" content="${at(detalle)}">`;
   }
@@ -969,7 +978,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "Método no permitido." });
 
   // Only the public site is served: nothing else in the project folder is reachable (data/privado/ included).
-  if (route === "/" || route === "/index.html") return serveFile(res, path.join(ROOT, "index.html"));
+  if (route === "/" || route === "/index.html") return sendPaginaAuto(req, res, null); // la portada, con su vista previa para compartir
   // Link propio de cada auto (/auto/<slug>), para compartirlo: es la misma página, con la foto y el nombre
   // del auto para la vista previa de WhatsApp y las redes. Adentro, la página sigue navegando con #.
   const ma = /^\/auto\/([a-z0-9-]+)\/?$/.exec(route);
